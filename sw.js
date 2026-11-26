@@ -1,8 +1,5 @@
-<<<<<<< HEAD
-const CACHE_NAME = 'geovoyage-v2.2';
-=======
-const CACHE_NAME = 'geovoyage-v3.0';
->>>>>>> 4ed0cf4643d95e0d6d2846460e7e9c332f6f2dfd
+const CACHE_NAME = 'geovoyage-v2.3';
+
 const TILE_CACHE_NAME = 'geovoyage-tiles-v1';
 
 // Liste des ressources statiques essentielles de l'application
