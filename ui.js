@@ -730,7 +730,8 @@ function renderStructureUI() {
       const sunInfo = (sunRise && !sunRise.error) ? `🌅 ${sunRise.sunriseLocal} / 🌇 ${sunSet?.sunsetLocal ?? '--:--'} <span class="text-[9px] text-slate-400">(${sunRise.timezoneDiff}h)</span>` : '';
 
       const dayCard = document.createElement('div');
-      dayCard.className = 'bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/60 rounded-lg overflow-hidden';
+      dayCard.style.borderLeft = `4px solid ${zoneColor}`;
+      dayCard.className = 'bg-white dark:bg-slate-950/80 rounded-lg overflow-hidden';
 
       const dayHeader = document.createElement('div');
       dayHeader.className = 'flex items-center justify-between px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900/80 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition';
