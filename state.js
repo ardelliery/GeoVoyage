@@ -309,8 +309,194 @@ function getNearestZoneInfo(lat, lng) {
   return null;
 }
 
+/* ==========================================================================
+   PALETTE DE COULEURS DES ZONES — helpers couleur
+   sRGB / luminance WCAG / CIE Lab (deltaE) — utilisés par buildDistinctPalette
+   ========================================================================== */
+const ZONE_PALETTE = {
+  HUE_STEP: 5,
+  SATS: [58, 70, 82],
+  LIGHTS: [42, 49, 56],
+  MIN_CONTRAST: 3.0,
+  NEIGHBOR_RADIUS_KM: 100,
+  MIN_DELTA_E: 18,
+  NEIGHBOR_WEIGHT: 1.55,
+  SEED_HUE: 245,
+  SOFT_WARN_ZONE_COUNT: 12
+};
+
+function hexToRgb(hex) {
+  if (typeof hex !== 'string') return null;
+  let h = hex.trim().replace('#', '');
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map(c => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+  return {
+    r: parseInt(h.slice(0, 2), 16),
+    g: parseInt(h.slice(2, 4), 16),
+    b: parseInt(h.slice(4, 6), 16)
+  };
+}
+
+function hslToHex(h, s, l) {
+  const sat = s / 100;
+  const lig = l / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = sat * Math.min(lig, 1 - lig);
+  const f = (n) => lig - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const to2 = (v) => Math.round(255 * v).toString(16).padStart(2, '0');
+  return '#' + to2(f(0)) + to2(f(8)) + to2(f(4));
+}
+
+function relativeLuminance(rgb) {
+  const ch = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * ch(rgb.r) + 0.7152 * ch(rgb.g) + 0.0722 * ch(rgb.b);
+}
+
+function contrastRatio(hex1, hex2) {
+  const a = hexToRgb(hex1);
+  const b = hexToRgb(hex2);
+  if (!a || !b) return 1;
+  const l1 = relativeLuminance(a);
+  const l2 = relativeLuminance(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function readableTextColor(hex) {
+  if (!hexToRgb(hex)) return '#ffffff';
+  return contrastRatio(hex, '#0f172a') >= contrastRatio(hex, '#ffffff') ? '#0f172a' : '#ffffff';
+}
+
+function hexToLab(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return { L: 0, a: 0, b: 0 };
+  const lin = (v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const r = lin(rgb.r), g = lin(rgb.g), b = lin(rgb.b);
+  const x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047;
+  const y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750);
+  const z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883;
+  const fwd = (t) => t > 0.008856 ? Math.cbrt(t) : (7.787 * t + 16 / 116);
+  const fx = fwd(x), fy = fwd(y), fz = fwd(z);
+  return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+}
+
+function deltaE76(labA, labB) {
+  return Math.sqrt(
+    Math.pow(labA.L - labB.L, 2) +
+    Math.pow(labA.a - labB.a, 2) +
+    Math.pow(labA.b - labB.b, 2)
+  );
+}
+
 function getGoogleMapsUrl(lat, lng) { return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`; }
 function getGeoUrl(lat, lng) { return `geo:${lat},${lng}?q=${lat},${lng}`; }
+
+/* ==========================================================================
+   PALETTE DE COULEURS DES ZONES — générateur déterministe
+   1) pool de candidats respectant les contrastes (texte blanc + fond sombre)
+   2) sélection gloutonne "farthest point" en CIE Lab (étalement perceptuel max)
+   3) pénalité renforcée pour les zones géographiquement proches (ancres)
+   ========================================================================== */
+function buildZoneColorPool(minContrast) {
+  const target = (typeof minContrast === 'number' && minContrast > 0) ? minContrast : ZONE_PALETTE.MIN_CONTRAST;
+  const seedHex = hslToHex(ZONE_PALETTE.SEED_HUE, 72, 49);
+  const seedLab = hexToLab(seedHex);
+  const candidates = [];
+
+  for (let h = 0; h < 360; h += ZONE_PALETTE.HUE_STEP) {
+    for (const s of ZONE_PALETTE.SATS) {
+      for (const l of ZONE_PALETTE.LIGHTS) {
+        const hex = hslToHex(h, s, l);
+        if (contrastRatio(hex, '#ffffff') < target) continue;
+        if (contrastRatio(hex, '#0f172a') < target) continue;
+        candidates.push({ hex: hex, lab: hexToLab(hex), hue: h });
+      }
+    }
+  }
+
+  const deduped = [];
+  candidates.forEach((c) => {
+    for (const kept of deduped) {
+      if (deltaE76(kept.lab, c.lab) < 3) return;
+    }
+    deduped.push(c);
+  });
+
+  deduped.sort((a, b) => {
+    const da = deltaE76(a.lab, seedLab);
+    const db = deltaE76(b.lab, seedLab);
+    return da !== db ? da - db : a.hue - b.hue;
+  });
+
+  return deduped;
+}
+
+function computeZoneNeighborMatrix(anchors) {
+  const list = Array.isArray(anchors) ? anchors : [];
+  const n = list.length;
+  const matrix = [];
+
+  for (let i = 0; i < n; i++) {
+    const row = [];
+    for (let j = 0; j < n; j++) {
+      const a = list[i], b = list[j];
+      const usable = (i !== j) && a && b &&
+        isFinite(a.lat) && isFinite(a.lng) && isFinite(b.lat) && isFinite(b.lng);
+      row.push(usable ? haversineDistanceKm(a.lat, a.lng, b.lat, b.lng) < ZONE_PALETTE.NEIGHBOR_RADIUS_KM : false);
+    }
+    matrix.push(row);
+  }
+
+  return matrix;
+}
+
+function buildDistinctPalette(count, anchors) {
+  const total = parseInt(count) || 0;
+  if (total <= 0) return [];
+
+  let pool = buildZoneColorPool(ZONE_PALETTE.MIN_CONTRAST);
+  if (pool.length < total) pool = buildZoneColorPool(2.0);
+  if (pool.length < total) pool = buildZoneColorPool(1.0);
+
+  const anchorList = Array.isArray(anchors) && anchors.length === total
+    ? anchors
+    : new Array(total).fill(null);
+  const neighbors = computeZoneNeighborMatrix(anchorList);
+
+  const picked = [pool[0]];
+  const usedHexes = {};
+  usedHexes[pool[0].hex] = true;
+
+  for (let i = 1; i < total; i++) {
+    let bestColor = null;
+    let bestScore = -Infinity;
+
+    for (const candidate of pool) {
+      if (usedHexes[candidate.hex]) continue;
+      let score = Infinity;
+      for (let j = 0; j < picked.length; j++) {
+        const weight = neighbors[i][j] ? ZONE_PALETTE.NEIGHBOR_WEIGHT : 1;
+        const separation = deltaE76(candidate.lab, picked[j].lab) * weight;
+        if (separation < score) score = separation;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestColor = candidate;
+      }
+    }
+
+    if (!bestColor) bestColor = pool[i % pool.length];
+    picked.push(bestColor);
+    usedHexes[bestColor.hex] = true;
+  }
+
+  return picked.map(c => c.hex);
+}
 
 function getTransitModeIcon(mode) {
   switch (mode) {

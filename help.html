@@ -9,66 +9,114 @@
         </div>
         <h2 class="text-base sm:text-lg font-extrabold text-indigo-950 dark:text-indigo-200">Mode d'Emploi GeoVoyage</h2>
       </div>
-      <!-- Badge de version mis à jour -->
       <span class="bg-indigo-600/10 dark:bg-indigo-400/10 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 px-3 py-1 rounded-xl text-xs font-mono font-bold">
-        v2.3
+        v2.5
       </span>
     </div>
     <p class="text-slate-600 dark:text-slate-300">
-      <strong>GeoVoyage</strong> est un planificateur et viewer de voyage bi-mode, pensé pour fonctionner <strong>100 % hors-ligne</strong> (Offline First). Il vous accompagne de la phase de brouillon macro jusqu'à la réalisation micro sur le terrain.
+      <strong>GeoVoyage</strong> est un planificateur et viewer de voyage <strong>bi-mode</strong> : un atelier de conception (<em>Concepteur</em>) et un lecteur de terrain (<em>Voyageur</em>). Vos données restent <strong>sur votre machine</strong> : chaque modification est enregistrée localement dans le navigateur (base <em>IndexedDB</em>), sans compte ni serveur. Le voyage se construit tout seul : vous ne saisissez jamais de dates de séjour, vous décidez seulement <strong>combien de nuits</strong> vous passez dans chaque secteur.
+    </p>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+      <div class="bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-3 py-2 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">1 • Les concepts</div>
+      <div class="bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-3 py-2 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">2 • La méthode pas à pas</div>
+      <div class="bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-3 py-2 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">3 • Toutes les fonctions</div>
+      <div class="bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-xl px-3 py-2 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">4-5 • Limites & pannes</div>
+    </div>
+    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+      Les outils de saisie existent uniquement en mode <strong>Concepteur</strong> ; le mode <strong>Voyageur</strong> est en lecture seule, pensé pour un écran de téléphone. Rien n'est jamais perdu en changeant de mode.
     </p>
   </div>
 
   <!-- PARTIE 1 : CONCEPTS CLÉS -->
   <section class="space-y-4">
     <h3 class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 border-b border-slate-200 dark:border-slate-800 pb-2 flex items-center">
-      <i class="fa-solid fa-cubes mr-2.5"></i>Partie 1 : Les Concepts Clés de GeoVoyage
+      <i class="fa-solid fa-cubes mr-2.5"></i>Partie 1 : Les 9 Concepts Clés de GeoVoyage
     </h3>
-    <p class="text-slate-500 dark:text-slate-400 text-xs">Pour structurer efficacement votre voyage, GeoVoyage s'appuie sur une hiérarchie claire :</p>
+    <p class="text-slate-500 dark:text-slate-400 text-xs">La hiérarchie de l'outil est verticale : <strong>Points extrêmes → Secteurs → Hébergements → Jours → Spots & Bons plans</strong>, les <strong>Transits</strong> assurant les liaisons entre maillons.</p>
     
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-flag-checkered text-emerald-500 mr-2"></i> 1. Les Points Extrêmes
+          <i class="fa-solid fa-calendar-plus text-violet-500 mr-2"></i> 1. Un calendrier calculé, jamais saisi
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Départ :</strong> Point global (ex: domicile ou aéroport) avec date de référence J0.</p>
-        <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Arrivée :</strong> Point final du périple (retour).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Vous ne dater jamais un séjour : la <strong>date pivot J0</strong> (barre d'outils) et le <strong>nombre de nuits</strong> de chaque hôtel produisent tout le planning.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Chaque secteur reçoit un check-in / check-out déduit du secteur précédent (nuits à bord comprises) ; la pastille <strong>Durée</strong> affiche le nombre total de jours.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Conséquence :</strong> passer de 3 à 4 nuits décale automatiquement tous les secteurs et transits situés après.</p>
       </div>
 
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-layer-group text-indigo-500 mr-2"></i> 2. Les Secteurs (Zones)
+          <i class="fa-solid fa-flag-checkered text-emerald-500 mr-2"></i> 2. Les Points Extrêmes (Départ / Arrivée)
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Zone géographique cohérente de séjour (ex: <em>Secteur Manosque</em>). Regroupe les hébergements et structure dynamiquement le calendrier.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Deux adresses hors voyage : le <strong>Départ</strong> (domicile, aéroport…) et l'<strong>Arrivée</strong> (point final ou retour).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Ils alimentent le transit aller et le transit retour. Position par recherche d'adresse ou bouton <strong>Pointer sur la carte</strong>.</p>
       </div>
 
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-hotel text-blue-500 mr-2"></i> 3. Les Hébergements (Hôtels)
+          <i class="fa-solid fa-layer-group text-indigo-500 mr-2"></i> 3. Les Secteurs (Zones)
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Rattachés obligatoirement à un secteur. Leur nombre de nuits calcule automatiquement le planning. Possèdent un <strong>rayon de confort (km)</strong> pour déclencher les alertes de distance.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Une grande étape géographique où vous posez vos valises (ex. <em>Secteur Manosque</em>) : elle rassemble hébergements, spots et bons plans du coin.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400"><strong>L'ordre de la liste (flèches ↑ ↓) est l'ordre réel du parcours</strong>, donc l'ordre des dates.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Sa <strong>couleur</strong> vous suit partout : marqueurs de la carte, pastilles de la frise, roadbook.</p>
       </div>
 
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-location-dot text-emerald-500 mr-2"></i> 4. Les Spots & Sous-Spots
+          <i class="fa-solid fa-hotel text-blue-500 mr-2"></i> 4. Les Hébergements (le moteur)
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Lieux à visiter. <strong>Macro-spot</strong> ou <strong>Sous-spot</strong> (micro-point rattaché). Flexibilité totale : Libre, rattaché à un Jour ou à un Transit.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Rattachés obligatoirement à un secteur. Le champ <strong>Nuitées</strong> (boutons − / +) est le moteur du planning : il fixe la durée du secteur.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Le <strong>rayon de confort (km)</strong> est la distance admise entre l'hôtel et les spots du secteur : au-delà, une alerte s'allume (elle ne bloque rien).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Sa position sert d'<strong>ancre</strong> au secteur (centre de la frise, du calcul de distance et du roadbook) ; notes de réservation et lien URL y sont prévus.</p>
       </div>
 
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-train text-amber-500 mr-2"></i> 5. Transits & Nuitées Mobiles
+          <i class="fa-solid fa-location-dot text-emerald-500 mr-2"></i> 5. Les Spots & Sous-Spots
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Liaisons inter-zones. L'option <strong>🛌 Transport de nuit</strong> gère les trains de nuit/ferrys, absorbe les nuits sans hôtel et décale logiquement l'arrivée.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Un <strong>spot</strong> est un lieu à voir. Un <strong>sous-spot</strong> est un micro-point rattaché à un macro-spot parent (ex. un sentier sous un parc).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Trois affectations possibles : <strong>Libre</strong> (idée non datée), <strong>Jour J+n</strong> (visite programmée) ou <strong>Transit</strong> (étape sur la route).</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Une photo importée est redimensionnée automatiquement et ses <strong>coordonnées GPS (EXIF)</strong> remplissent la fiche si elles existent.</p>
       </div>
 
       <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
         <div class="font-bold text-slate-900 dark:text-white flex items-center">
-          <i class="fa-solid fa-lightbulb text-amber-500 mr-2"></i> 6. Les Bons Plans & Astuces
+          <i class="fa-solid fa-train text-amber-500 mr-2"></i> 6. Les Transits
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400">Informations pratiques (Parkings, Restaurants, Conseils). Rattachables à une journée ou un transit.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Ils sont <strong>générés automatiquement</strong> : <em>Départ → 1er secteur</em>, <em>Secteur A → Secteur B</em> (le jour du check-out), <em>Dernier secteur → Arrivée</em>.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Vous les éditez (bouton d'édition du transit) : <strong>mode</strong> (Voiture, Autocar / Bus, Transports en commun, Train, Bateau, Avion, Vélo, À pied), points de départ/arrivée personnalisés, remarques.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Les spots rattachés à un transit deviennent des <strong>étapes de ce trajet</strong>, ordonnables avec ↑ ↓.</p>
       </div>
+
+      <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
+        <div class="font-bold text-slate-900 dark:text-white flex items-center">
+          <i class="fa-solid fa-bed text-rose-500 mr-2"></i> 7. Les Nuitées Mobiles 🛌
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Cochez <strong>Transport de nuit</strong> dans un transit (train-couchettes, ferry, bus de nuit) et indiquez les <strong>nuités à bord</strong>.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Ces nuits <strong>ajoutent des jours</strong> au voyage sans consommer les nuitées d'un hôtel, et évitent l'alerte « secteur sans hébergement ».</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">L'arrivée du secteur suivant — et tout ce qui suit — est décalée d'autant.</p>
+      </div>
+
+      <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
+        <div class="font-bold text-slate-900 dark:text-white flex items-center">
+          <i class="fa-solid fa-lightbulb text-amber-500 mr-2"></i> 8. Les Bons Plans
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Trois catégories : <strong>Parking</strong>, <strong>Restaurant / Café</strong>, <strong>Conseil pratique</strong>. Ils se rattachent à un jour, à un transit, ou restent libres.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Ils apparaissent sur la carte, dans le détail du jour et dans le roadbook : parfaits pour une adresse de repas ou une barrière de péage.</p>
+      </div>
+
+      <div class="p-4 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 shadow-sm">
+        <div class="font-bold text-slate-900 dark:text-white flex items-center">
+          <i class="fa-solid fa-stopwatch text-cyan-500 mr-2"></i> 9. Distances, durées & cache
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Par défaut, les kilomètres sont calculés <strong>à vol d'oiseau</strong> : estimation immédiate, sans réseau.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Calculer OSRM</strong> interroge le serveur de routage public (profil <strong>voiture</strong> ou <strong>vélo</strong>) pour les vraies distances et durées, puis <strong>met le résultat en cache</strong> dans le voyage.</p>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Toute modification de position, d'ordre ou de mode <strong>invalide ce cache</strong> : le bouton est à relancer.</p>
+      </div>
+    </div>
+
+    <div class="p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-600 dark:text-slate-400">
+      <strong class="text-slate-900 dark:text-white">À retenir :</strong> plus un élément est haut dans la hiérarchie, plus son impact est grand. Déplacer un spot ne change aucune date ; déplacer un hôtel, changer un nombre de nuits ou réordonner des secteurs recompose tout le calendrier en aval.
     </div>
   </section>
 
@@ -77,40 +125,85 @@
     <h3 class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 border-b border-slate-200 dark:border-slate-800 pb-2 flex items-center">
       <i class="fa-solid fa-list-check mr-2.5"></i>Partie 2 : Méthodologie & Bonnes Pratiques
     </h3>
-    <p class="text-slate-500 dark:text-slate-400 text-xs">Planifiez du macro au micro, en suivant les meilleures pratiques de l'outil :</p>
+    <p class="text-slate-500 dark:text-slate-400 text-xs">La méthode recommandée va du macro au micro, en 7 étapes. Chaque étape indique <strong>où cliquer</strong> et <strong>ce qui se recalcule</strong> :</p>
+    <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl text-xs text-emerald-900 dark:text-emerald-200">
+      <i class="fa-solid fa-floppy-disk mr-2"></i><strong>Aucun bouton « Enregistrer »</strong> : chaque action est sauvegardée localement dans le navigateur. « <strong>Nouveau</strong> » efface tout après confirmation — pensez à l'<strong>Export .pvi</strong> avant, et après chaque étape importante.
+    </div>
 
     <div class="space-y-3">
       <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
         <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
         <div class="space-y-1">
-          <strong class="text-slate-900 dark:text-white text-sm">Poser le Cadre (Squelette Macro)</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Saisissez le nom du voyage, fixez la date de départ (J0), définissez le point de départ, l'arrivée et créez vos grands secteurs géographiques.</p>
+          <strong class="text-slate-900 dark:text-white text-sm">Cadrer le voyage</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> saisissez le nom du voyage (champ de titre de la barre d'outils), la date <strong>J0</strong>, puis les points <strong>Départ</strong> et <strong>Arrivée</strong>.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> le socle temporel est posé ; la pastille <strong>Durée</strong> et la frise se mettent à jour dès qu'un secteur apparaît.</p>
         </div>
       </div>
 
       <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
         <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
         <div class="space-y-1">
-          <strong class="text-slate-900 dark:text-white text-sm">Capturer les Idées & Utiliser le Clustering</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Ajoutez vos lieux d'intérêt (recherche Nominatim, clic carte ou import de photos avec EXIF GPS). Si vous avez beaucoup de spots non classés, utilisez l'assistant de <strong>Clustering (🪄)</strong> pour grouper automatiquement les spots par proximité et générer des zones/hôtels suggérés.</p>
+          <strong class="text-slate-900 dark:text-white text-sm">Découper en secteurs</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> bouton <strong>+ Zone</strong> (nom, description, couleur) autant de fois que d'étapes, puis réordonnez avec les flèches ↑ ↓ pour coller au parcours réel.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> GeoVoyage crée seul les transits <em>Départ → 1er secteur</em>, inter-secteurs et <em>dernier → Arrivée</em>. Le bouton <strong>Palette</strong> uniformise les couleurs d'un coup.</p>
         </div>
       </div>
 
       <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
         <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
         <div class="space-y-1">
-          <strong class="text-slate-900 dark:text-white text-sm">Ancrer le Séjour & Vérifier la Cohérence</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Créez les hébergements avec leur nombre de nuitées. Consultez régulièrement l'outil d'<strong>Analyse de Cohérence (⚠️)</strong> : il détecte automatiquement les hôtels manquants et les spots trop éloignés du rayon de confort de votre hébergement.</p>
+          <strong class="text-slate-900 dark:text-white text-sm">Ancrer les nuits (l'étape clé)</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> bouton <strong>+ Hôtel</strong> pour chaque secteur : secteur rattaché, <strong>nuitées</strong> (− / +), position (adresse ou <strong>Pointer sur la carte</strong>), rayon de confort, lien de réservation.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> <strong>le calendrier se remplit</strong> — dates de check-in / check-out par secteur, pastilles colorées de la frise, durée totale du voyage.</p>
         </div>
       </div>
 
       <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
         <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
         <div class="space-y-1">
-          <strong class="text-slate-900 dark:text-white text-sm">Gestion Intelligente des Itinéraires (OSRM)</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">L'application calcule les itinéraires réels par la route (via OSRM) et met en cache les résultats. Dès que vous modifiez une position, un transit ou une étape, le cache s'invalide automatiquement et le bouton <strong>Calculer OSRM (⏱️)</strong> vous permet de relancer les calculs à la demande.</p>
+          <strong class="text-slate-900 dark:text-white text-sm">Décrire les transferts</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> ouvrez un transit (bouton d'édition sur sa ligne) : <strong>mode</strong> de transport, case <strong>🛌 Transport de nuit</strong> + nuits à bord, points de départ / arrivée personnalisés, remarques.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> les nuits à bord <strong>ajoutent des jours</strong> et décalent les secteurs suivants ; un transit de nuit dispense d'hébergement pour la cohérence.</p>
         </div>
       </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
+        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">5</span>
+        <div class="space-y-1">
+          <strong class="text-slate-900 dark:text-white text-sm">Capturer les idées sans les dater</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> <strong>+ Spot</strong> et <strong>+ Astuce</strong>, recherche d'adresse Nominatim, clic sur la carte, ou photo jointe à une fiche spot (ses coordonnées GPS sont reprises automatiquement). Laissez-les sur <strong>Libre</strong>.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Gros volume ?</strong> <strong>Clustering</strong> regroupe les spots libres par proximité (rayon en km + nombre minimum) et crée les secteurs et hôtels suggérés — les spots déjà programmés ne sont pas touchés.</p>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
+        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">6</span>
+        <div class="space-y-1">
+          <strong class="text-slate-900 dark:text-white text-sm">Distribuer jour par jour</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> onglet <strong>Spots & Bons Plans</strong> → menu <em>-- Rattacher... --</em> (un transit ou un jour précis, avec le contexte du secteur) ; ou clic sur une pastille de la frise puis onglet <strong>Itinéraire du Jour</strong> pour ordonner (↑ ↓), détacher et suivre la distance du jour.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> un fil d'étapes cohérent par journée ; la distance du jour s'affiche dans l'<strong>Ordre du Parcours</strong>, et les heures 🌅 / 🌇 sur chaque ligne de la chronologie du Bilan.</p>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-950/60 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-start space-x-3">
+        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">7</span>
+        <div class="space-y-1">
+          <strong class="text-slate-900 dark:text-white text-sm">Fiabiliser, puis partager</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Où :</strong> vérifiez le <strong>badge Alertes</strong> (il se met à jour tout seul) jusqu'à « Aucune anomalie détectée », puis <strong>Calculer OSRM</strong> une fois les positions figées, puis basculez en <strong>Voyageur</strong> pour relire comme sur le terrain.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400"><strong>Résultat :</strong> un voyage fiable, un <strong>PDF</strong> (roadbook complet) et un fichier <strong>.pvi</strong> à archiver ou à envoyer.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-2xl space-y-1.5">
+      <div class="font-bold text-rose-800 dark:text-rose-300 flex items-center">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i> Les 5 erreurs fréquentes
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Secteur sans hébergement</strong> ⇒ check-in et check-out tombent le même jour : le voyage ne s'allonge pas et l'alerte rouge reste allumée.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Tout poser sur J+0</strong> ⇒ une journée surchargée et des kilomètres inutiles ; laissez « Libre » puis répartissez depuis l'onglet Spots & Bons Plans.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Réordonner les secteurs à la fin</strong> ⇒ toutes les dates décalent : relancez ensuite <strong>Alertes</strong> et <strong>Calculer OSRM</strong>.</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Compter les km d'un vol ou d'une traversée</strong> ⇒ Avion, Bateau et À pied ne sont pas routés : la distance affichée reste « à vol d'oiseau ».</p>
+      <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Oublier de relancer le calcul après avoir déplacé un point</strong> ⇒ durées et tracé affichés proviennent encore de l'ancien cache.</p>
     </div>
   </section>
 
@@ -120,70 +213,230 @@
       <i class="fa-solid fa-sliders mr-2.5"></i>Partie 3 : Manuel des Fonctionnalités Utilisateur
     </h3>
 
-    <!-- A. Mode Concepteur -->
+    <!-- A. BARRE D'OUTILS -->
     <div class="space-y-3 pt-2">
       <h4 class="font-extrabold text-indigo-950 dark:text-indigo-200 text-sm flex items-center bg-indigo-50 dark:bg-indigo-950/50 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
-        <i class="fa-solid fa-laptop mr-2 text-indigo-600"></i> A. Le Mode Concepteur (Atelier de travail)
+        <i class="fa-solid fa-bars mr-2 text-indigo-600"></i> A. La barre d'outils, bouton par bouton
       </h4>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">1. En-tête & Outils</strong>
-          <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-            <li>• Bascule Concepteur / Voyageur</li>
-            <li>• Date J0 & calcul dynamique</li>
-            <li>• Assistant Clustering automatique (🪄)</li>
-            <li>• Analyse de cohérence & alertes (⚠️)</li>
-            <li>• Recalcul manuel OSRM (⏱️)</li>
-            <li>• Export PDF & Fichiers `.pvi`</li>
-          </ul>
-        </div>
+      <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+        <table class="w-full text-left text-xs border-collapse bg-white dark:bg-slate-950">
+          <thead class="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+            <tr>
+              <th class="p-2.5">Bouton / champ</th>
+              <th class="p-2.5">Ce qu'il fait</th>
+              <th class="p-2.5">À savoir</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-400">
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Nom du voyage</td><td class="p-2.5">Champ de titre de la barre.</td><td class="p-2.5">Titre du roadbook et nom du fichier <code>.pvi</code> ; modifiable à tout moment.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">🌙 / ☀️</td><td class="p-2.5">Bascule thème clair / sombre.</td><td class="p-2.5">Votre choix est mémorisé dans le navigateur.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Concepteur / Voyageur</td><td class="p-2.5">Change d'interface sans toucher aux données.</td><td class="p-2.5">Toute la saisie se fait en Concepteur ; Voyageur est en lecture seule.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">J0</td><td class="p-2.5">Date pivot : chaque jour porte un offset J+n à partir de là.</td><td class="p-2.5">Changer J0 décale toutes les dates, jamais la structure du voyage.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Durée</td><td class="p-2.5">Nombre total de jours, calculé.</td><td class="p-2.5">= dernier check-out + 1, nuits à bord des transits de nuit incluses.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Nouveau</td><td class="p-2.5">Repart d'un voyage vierge.</td><td class="p-2.5">Efface secteurs, hôtels, spots, bons plans, transits et programmes après confirmation. Exportez avant.</td></tr>
 
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">2. Panneau Gauche</strong>
-          <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-            <li>• <strong>Secteurs & Bilan :</strong> Ordre des zones, transits et bilans kilométriques.</li>
-            <li>• <strong>Itinéraire du Jour :</strong> Gestion jour par jour et réordonnancement des étapes.</li>
-            <li>• <strong>Spots & Bons Plans :</strong> Liste centrale et affectation universelle.</li>
-          </ul>
-        </div>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Clustering</td><td class="p-2.5">Regroupe les spots libres par proximité et crée secteurs + hôtels suggérés.</td><td class="p-2.5">Réservé au Concepteur. Rayon max (25 km) et nombre min. de spots (2) réglables ; les spots déjà programmés ou rattachés à un transit sont ignorés.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Alertes (badge rouge)</td><td class="p-2.5">Analyse de cohérence : hébergement manquant, spot hors rayon, jour sans activité.</td><td class="p-2.5">Le contrôle tourne <strong>en continu</strong>, à chaque modification ; le badge indique le nombre d'anomalies et le bouton ouvre le détail. Rien n'empêche de continuer.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">? Aide</td><td class="p-2.5">Ouvre ce guide.</td><td class="p-2.5">Se ferme par la croix en haut à droite, comme toutes les fenêtres ; le guide défile à l'intérieur de la sienne.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Calculer OSRM</td><td class="p-2.5">Calcule les vraies distances et durées par la route.</td><td class="p-2.5">Nécessite une connexion ; bouton désactivé pendant le calcul, à relancer après chaque déplacement de point.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">PDF</td><td class="p-2.5">Ouvre l'aperçu du roadbook.</td><td class="p-2.5">Puis « <strong>Imprimer / PDF</strong> » du navigateur → « Enregistrer en PDF ».</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Export .pvi / Import .pvi</td><td class="p-2.5">Exporte ou réimporte le voyage complet.</td><td class="p-2.5">Archive ZIP contenant <code>voyage.json</code> et le dossier <code>images/</code> ; l'import remplace le voyage affiché.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">3. Carte Interactive</strong>
-          <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-400">
-            <li>• Recherche d'adresse Nominatim</li>
-            <li>• Ajout par clic direct sur la carte</li>
-            <li>• Mode Plein écran (Focus carte)</li>
-            <li>• Import de photos avec métadonnées EXIF GPS</li>
-          </ul>
+    <!-- B. FRISE DES JOURS -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-indigo-950 dark:text-indigo-200 text-sm flex items-center bg-indigo-50 dark:bg-indigo-950/50 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
+        <i class="fa-solid fa-film mr-2 text-indigo-600"></i> B. La frise des jours (barre collante)
+      </h4>
+      <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <p>• <strong>Une pastille par jour</strong>, de J+0 au dernier jour du voyage.</p>
+        <p>• <strong>Couleur de fond = le secteur</strong> fréquenté ce jour-là (indigo par défaut si le jour n'appartient à aucun secteur) : la frise devient une carte visuelle du parcours.</p>
+        <p>• <strong>Libellé</strong> : <code>J+n (date)</code> en Concepteur, <code>date (J+n)</code> en Voyageur ; le jour sélectionné porte un anneau.</p>
+        <p>• <strong>Un clic</strong> sélectionne le jour — et ouvre l'onglet <strong>Itinéraire du Jour</strong> en Concepteur.</p>
+        <p>• <strong>Collante</strong> : elle reste affichée sous la barre d'outils pendant le défilement d'un long programme et se <strong>recentre automatiquement</strong> sur le jour actif dès qu'il sort du champ (défilement horizontal à la molette ou au doigt).</p>
+        <p>• Elle affiche <strong>toujours au moins une pastille</strong> (<code>J+0</code>) : sans hébergement doté de nuitées, le voyage reste à un jour et la frise ne s'allonge pas. En mode Voyageur, les mêmes pastilles servent de sélecteur de jour.</p>
+      </div>
+    </div>
+
+    <!-- C. MODE CONCEPTEUR -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-indigo-950 dark:text-indigo-200 text-sm flex items-center bg-indigo-50 dark:bg-indigo-950/50 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
+        <i class="fa-solid fa-laptop-code mr-2 text-indigo-600"></i> C. Le mode Concepteur : atelier de saisie
+      </h4>
+
+      <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+        <table class="w-full text-left text-xs border-collapse bg-white dark:bg-slate-950">
+          <thead class="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+            <tr><th class="p-2.5">Onglet de gauche</th><th class="p-2.5">Ce que vous y trouvez</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-400">
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Secteurs & Bilan</td><td class="p-2.5">Le <strong>Bilan global</strong> (jours, kilomètres, secteurs, hébergements, date de départ), la <strong>chronologie jour par jour</strong> (spots et bons plans de chaque journée, distance parcourue, 🌅 lever / 🌇 coucher du soleil, « Jour tranquille » quand rien n'est prévu) puis le <strong>détail par secteur</strong> : couleur rapide, bouton <strong>Palette</strong>, édition, suppression, réordonnancement ↑ ↓ et lignes de <strong>transit éditables</strong>.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Itinéraire du Jour</td><td class="p-2.5">Le jour actif (flèches ◀ ▶ ou pastille de frise) avec <code>Jour J+n</code> et sa date, le <strong>bandeau de contexte</strong> (transit du jour avec distance et durée, ou secteur actif + hébergement et ses liens d'itinéraire, ou « Aucun secteur défini pour cette journée »), l'<strong>Ordre du Parcours du Jour</strong> avec la distance cumulée, les deux menus d'ajout (spot, bon plan) et les boutons ↑ ↓ / détacher.</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Spots & Bons Plans</td><td class="p-2.5">Le réservoir complet, badgé « secteur le plus proche » et rattachement en cours, avec <strong>Centrer</strong>, <strong>Google Maps</strong>, <strong>Éditer</strong>, <strong>+ Sous-spot</strong>, <strong>Supprimer</strong> et le menu <strong>-- Rattacher... --</strong> (transits puis chaque jour, avec le nom du secteur).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <strong class="text-slate-900 dark:text-white block uppercase tracking-wider text-[10px] text-indigo-600 dark:text-indigo-400">La carte interactive</strong>
+        <p>• Marqueurs colorés selon le secteur, itinéraire du jour sélectionné tracé, zoom à la molette et déplacement au glisser.</p>
+        <p>• <strong>Recherche d'adresse</strong> en tête de panneau (annuaire libre Nominatim) : les résultats s'affichent en liste et se transforment en point en un clic.</p>
+        <p>• <strong>Plein écran</strong> : masque le panneau de saisie et étend la carte sur toute la largeur pour embrasser tout le parcours ; le même bouton (l'icône se retourne) ramène à l'atelier.</p>
+        <p>• <strong>Pointer sur la carte</strong> : dans une fiche, ce bouton ferme la fenêtre, un bandeau ambre s'affiche, et le prochain clic pose la coordonnée (bouton <strong>Annuler</strong> disponible).</p>
+        <p>• Les boutons <strong>+ Zone</strong>, <strong>+ Hôtel</strong>, <strong>+ Spot</strong>, <strong>+ Astuce</strong> ouvrent la fiche de saisie correspondante.</p>
+      </div>
+    </div>
+
+    <!-- D. FENETRES DE SAISIE -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-indigo-950 dark:text-indigo-200 text-sm flex items-center bg-indigo-50 dark:bg-indigo-950/50 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
+        <i class="fa-solid fa-window-restore mr-2 text-indigo-600"></i> D. Les fenêtres de saisie, champ par champ
+      </h4>
+      <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+        <table class="w-full text-left text-xs border-collapse bg-white dark:bg-slate-950">
+          <thead class="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+            <tr><th class="p-2.5">Fenêtre</th><th class="p-2.5">Champs proposés (★ = obligatoire)</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-400">
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Secteur</td><td class="p-2.5">Nom ★ · Description / Notes · Couleur d'identification</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Départ / Arrivée</td><td class="p-2.5">Nom / Adresse ★ · Rechercher une adresse (Nominatim) · Latitude / Longitude ★ · Pointer sur la carte</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Transit</td><td class="p-2.5">Titre ★ · Mode (Voiture, Autocar / Bus, Transports en commun, Train, Bateau, Avion, Vélo, À pied) · 🛌 Transport de nuit puis Nombre de nuits à bord · Point de départ personnalisé (nom + coordonnées) · Point d'arrivée personnalisé (nom + coordonnées) · Description / Remarques</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Spot</td><td class="p-2.5">Nom du Spot ★ · Rechercher une adresse / Lieu · Spot Parent / Macro-Spot (trié par proximité) · Rattachement Planning / Transit (Libre, Jour, Transit) · Latitude / Longitude ★ · Pointer sur la carte · Description / Notes · URL / Lien · Photo (compression auto 800 px, GPS EXIF repris) avec Supprimer l'image</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Hébergement</td><td class="p-2.5">Nom du logement ★ · Rechercher une adresse / Lieu · Rattachement Zone ★ · Nombre de nuitées ★ (boutons − / +) · Latitude / Longitude ★ · Pointer sur la carte · Description / Notes & Réservation · URL / Lien · Rayon de confort (km, 50 par défaut)</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Bon Plan</td><td class="p-2.5">Titre du Bon Plan ★ · Rechercher une adresse / Lieu · Catégorie (🅿️ Parking, 🍽️ Restaurant / Café, 💡 Conseil pratique) · Rattachement Planning / Transit · Latitude / Longitude ★ · Pointer sur la carte · Description / Notes · URL / Lien</td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Clustering</td><td class="p-2.5">Assistant de Clustering : Rayon maximum par cluster (km, 25 par défaut) · Nombre min. de spots par cluster (2 par défaut) · bouton <strong>Exécuter</strong></td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Alertes</td><td class="p-2.5">Fenêtre « Analyse de Cohérence » : <span class="text-red-600 dark:text-red-400 font-semibold">rouge</span> secteur sans hébergement · <span class="text-amber-600 dark:text-amber-400 font-semibold">ambre</span> spot hors du rayon de confort (distance indiquée) · <span class="text-sky-600 dark:text-sky-400 font-semibold">bleu</span> journée sans spot rattaché ; « Aucune anomalie détectée ! » quand tout est cohérent, bouton <strong>Fermer</strong></td></tr>
+            <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">Roadbook</td><td class="p-2.5">Aperçu du carnet (titre du voyage, récapitulatif, calendrier, répertoire), bouton <strong>Imprimer / PDF</strong> et bouton de fermeture</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-slate-500 dark:text-slate-400">Les coordonnées restent modifiables à la main dans les champs Latitude / Longitude : le pointage carte et la recherche d'adresse ne sont que des raccourcis.</p>
+    </div>
+
+    <!-- E. MODE VOYAGEUR -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-emerald-950 dark:text-emerald-200 text-sm flex items-center bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/50">
+        <i class="fa-solid fa-mobile-screen mr-2 text-emerald-600"></i> E. Le mode Voyageur : la lecture sur le terrain
+      </h4>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <strong class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Navigation & contexte</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400">• Flèches ◀ ▶ et pastilles de la frise pour changer de jour ; le libellé affiche le jour de la semaine et la date réelle, avec le décalage J+n en rappel.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400">• <strong>Bandeau de contexte</strong> : secteur du jour, hébergement (avec ses liens d'itinéraire), bloc dédié quand la nuit se déroule dans un train ou un ferry, heures 🌅 / 🌇.</p>
+        </div>
+        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+          <strong class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">Fil d'étapes & actions</strong>
+          <p class="text-xs text-slate-600 dark:text-slate-400">• Étapes numérotées, distance entre chaque étape et cumul de la journée.</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400">• Sur chaque étape : <strong>Centrer</strong> 🎯 (carte de l'application), <strong>Maps</strong> (Google Maps) et <strong>GPS</strong> (lien <code>geo:</code> vers l'application de navigation du téléphone).</p>
+          <p class="text-xs text-slate-600 dark:text-slate-400">• Mode en <strong>lecture seule</strong> : on revient en Concepteur pour modifier — les deux modes montrent exactement le même voyage.</p>
         </div>
       </div>
     </div>
 
-    <!-- B. Mode Voyageur -->
+    <!-- F. ROADBOOK -->
     <div class="space-y-3 pt-3">
       <h4 class="font-extrabold text-emerald-950 dark:text-emerald-200 text-sm flex items-center bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/50">
-        <i class="fa-solid fa-mobile-screen mr-2 text-emerald-600"></i> B. Le Mode Voyageur (Sur le terrain - Offline)
+        <i class="fa-solid fa-book-open mr-2 text-emerald-600"></i> F. Le roadbook PDF
       </h4>
+      <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <p>• Le bouton <strong>PDF</strong> ouvre un aperçu du carnet, structuré en trois blocs : <strong>récapitulatif des secteurs & hébergements</strong>, <strong>programme jour par jour</strong>, puis <strong>répertoire global</strong> de tous les spots et bons plans (coordonnées et liens).</p>
+        <p>• Le bouton <strong>Imprimer / PDF</strong> de l'aperçu lance l'impression du navigateur, qui n'imprime <strong>que le roadbook</strong> : les panneaux de l'application disparaissent de la feuille.</p>
+        <p>• Choisissez « <strong>Enregistrer en PDF</strong> » comme destination pour obtenir un carnet consultable hors connexion, et cochez « <strong>Graphiques d'arrière-plan</strong> » pour conserver les couleurs des secteurs.</p>
+        <p>• Le nom du voyage saisi dans la barre d'outils devient le titre du carnet.</p>
+      </div>
+    </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">1. Navigation Chronologique</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Frise interactive supérieure et flèches de navigation pour basculer facilement entre les jours (J0, J0+1, ...) avec affichage des dates réelles.</p>
+    <!-- G. SAUVEGARDE -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-emerald-950 dark:text-emerald-200 text-sm flex items-center bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/50">
+        <i class="fa-solid fa-database mr-2 text-emerald-600"></i> G. Sauvegarder, transférer, repartir
+      </h4>
+      <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <p>• <strong>Sauvegarde automatique locale</strong> : chaque action est écrite dans le stockage du navigateur (base <em>IndexedDB</em>). Elle survit à un rechargement de page, mais pas à un nettoyage des données de site, ni à un changement de machine ou de navigateur.</p>
+        <p>• <strong>Export .pvi</strong> : produit une archive ZIP nommée d'après le voyage, contenant <code>voyage.json</code> (toutes les données, hors cache de calcul) et le dossier <code>images/</code> (les photos des spots).</p>
+        <p>• <strong>Import .pvi</strong> : relit une archive <code>.pvi</code> (ou <code>.zip</code>) et charge le voyage du fichier — le voyage affiché est <strong>remplacé</strong>, photos comprises. Le cache de distances, lui, n'est pas exporté.</p>
+        <p>• <strong>Bonne pratique</strong> : exportez avant une grosse réorganisation, à la fin de chaque session de préparation, et avant de cliquer sur <strong>Nouveau</strong> (qui efface tout après confirmation). Le fichier <code>.pvi</code> est votre seule vraie sauvegarde portable.</p>
+      </div>
+    </div>
+
+    <!-- H. ASTUCES -->
+    <div class="space-y-3 pt-3">
+      <h4 class="font-extrabold text-emerald-950 dark:text-emerald-200 text-sm flex items-center bg-emerald-50 dark:bg-emerald-950/50 p-3 rounded-xl border border-emerald-100 dark:border-emerald-900/50">
+        <i class="fa-solid fa-wand-magic-sparkles mr-2 text-emerald-600"></i> H. Astuces de navigation
+      </h4>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+          <p>• Dans le <strong>Bilan</strong>, cliquer le nom d'un spot ou d'un bon plan <strong>saute au jour concerné</strong> et centre la carte dessus.</p>
+          <p>• Dans la frise, un clic sur une pastille sélectionne le jour ; en Concepteur, l'onglet <strong>Itinéraire du Jour</strong> s'ouvre aussitôt.</p>
+          <p>• Un marqueur, son libellé ou le bouton <strong>🎯</strong> recentrent la carte ; l'anneau dessiné autour d'un hébergement représente son rayon de confort.</p>
         </div>
-
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">2. Bannières Contextuelles</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Affiche le secteur actif, l'hôtel du jour ou le bloc distinctif <strong>🛌 Transit de nuit</strong> avec notes de correspondance et réservations.</p>
-        </div>
-
-        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-          <strong class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">3. Fil d'Étapes & Actions Terrain</strong>
-          <p class="text-xs text-slate-600 dark:text-slate-400">Visites, distances inter-étapes et boutons d'action rapide : 🎯 <strong>Centrer</strong>, 🗺️ <strong>Google Maps</strong>, 🧩 <strong>GPS natif offline</strong>.</p>
+        <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+          <p>• Le badge de l'onglet <strong>Spots & Bons Plans</strong> indique le nombre total d'éléments enregistrés ; ceux laissés sur <strong>Libre</strong> restent dans ce réservoir jusqu'à ce que vous les datiez.</p>
+          <p>• La mention <strong>« Jour tranquille »</strong> signale une journée volontairement vide : elle reste listée en <span class="text-sky-600 dark:text-sky-400 font-semibold">bleu</span> dans les alertes, comme une information et non comme une erreur.</p>
+          <p>• Les sous-spots apparaissent indentés sous leur macro-spot (repère ↳) : pensez à <strong>+ Sous-spot</strong> pour les détails d'un grand site.</p>
+          <p>• La photo se joint dans la fiche du spot : elle est compressée et son positionnement GPS (EXIF) est repris lorsqu'il existe.</p>
         </div>
       </div>
     </div>
 
   </section>
 
+  <!-- PARTIE 4 : LIMITES -->
+  <section class="space-y-4">
+    <h3 class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 border-b border-slate-200 dark:border-slate-800 pb-2 flex items-center">
+      <i class="fa-solid fa-plug-circle-xmark mr-2.5"></i>Partie 4 : Ce qui demande du réseau, et les limites connues
+    </h3>
+    <div class="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl text-xs text-amber-900 dark:text-amber-200">
+      <i class="fa-solid fa-circle-info mr-2"></i>Vos données de voyage sont <strong>toujours conservées localement</strong>. En revanche, quatre services externes nécessitent une connexion : la <strong>bibliothèque d'interface et les icônes</strong> (CDN), les <strong>tuiles de carte</strong> (contributeurs OpenStreetMap), la <strong>recherche d'adresse</strong> (Nominatim) et le <strong>calcul d'itinéraire</strong> (OSRM).
+    </div>
+    <div class="p-3.5 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+      <p>• <strong>Sans connexion</strong> : la carte reste vide, les recherches d'adresse et les calculs échouent, mais vous pouvez toujours consulter, éditer et sauvegarder votre voyage.</p>
+      <p>• <strong>Profils de routage</strong> : le serveur public ne propose que <strong>voiture</strong> et <strong>vélo</strong>. Autocar / Bus, Transports en commun et Train sont donc approximés <strong>avec le profil voiture</strong> (horaire réel de train ou de bus à ajouter vous-même dans les remarques).</p>
+      <p>• <strong>Modes non routés</strong> : Avion, Bateau et À pied conservent la distance « à vol d'oiseau », <strong>sans durée calculée</strong> — indiquez la durée de votre vol ou traversée dans la description du transit.</p>
+      <p>• <strong>Délai</strong> : une requête qui dépasse 4 secondes est abandonnée, l'estimation précédente est gardée. Relancez <strong>Calculer OSRM</strong> plus tard.</p>
+      <p>• <strong>Services mutualisés</strong> : Nominatim et OSRM publics sont gratuits et partagés — évitez d'enchaîner les recalculs inutiles.</p>
+      <p>• <strong>Alertes</strong> : elles signalent, elles ne bloquent jamais une saisie.</p>
+      <p>• <strong>Couleur</strong> : une seule couleur par secteur ; le bouton <strong>Palette</strong> en redéfinit une pour l'ensemble du voyage.</p>
+      <p>• <strong>Pas de synchronisation</strong> entre appareils ni de travail à deux : échangez des fichiers <code>.pvi</code>.</p>
+      <p>• <strong>Le cache de calcul n'est pas exporté</strong> : après un import, les durées demandent un nouveau <strong>Calculer OSRM</strong> — c'est normal.</p>
+    </div>
+  </section>
+
+  <!-- PARTIE 5 : DEPANNAGE -->
+  <section class="space-y-4">
+    <h3 class="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 border-b border-slate-200 dark:border-slate-800 pb-2 flex items-center">
+      <i class="fa-solid fa-screwdriver-wrench mr-2.5"></i>Partie 5 : Dépannage rapide
+    </h3>
+    <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+      <table class="w-full text-left text-xs border-collapse bg-white dark:bg-slate-950">
+        <thead class="bg-slate-50 dark:bg-slate-950/80 text-slate-500 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+          <tr><th class="p-2.5">Ce que vous voyez</th><th class="p-2.5">Ce qu'il faut faire</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-slate-600 dark:text-slate-400">
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">« Impossible de charger le fichier help.html » ou « Erreur lors de la lecture du guide utilisateur. »</td><td class="p-2.5">Le navigateur interdit la lecture d'un fichier local par une page ouverte en <code>file://</code>. Placez <code>help.html</code> à côté de <code>pvi.html</code> et ouvrez le dossier via une adresse locale (<code>http://localhost</code>). En dernier recours, ouvrez <code>help.html</code> seul dans un onglet : le texte reste lisible mais sans la mise en forme ni les icônes.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Carte grise, sans fond</td><td class="p-2.5">Tuiles indisponibles : vérifiez la connexion, puis rechargez. Les marqueurs et le tracé restent visibles.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">La frise reste sur une seule pastille J+0</td><td class="p-2.5">Aucune nuitée comptée : créez un secteur, rattachez-lui un hébergement et renseignez ses nuits (ou des nuits à bord dans un transit de nuit).</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">La durée ne change pas en ajoutant des spots</td><td class="p-2.5">Normal : seules les nuitées d'hôtel et les nuits à bord allongent le voyage.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Kilomètres ou durées incohérents</td><td class="p-2.5">Relancez <strong>Calculer OSRM</strong>. Si le mode est Avion, Bateau ou À pied, la valeur affichée reste l'estimation directe.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Une alerte refuse de s'éteindre</td><td class="p-2.5">Rapprochez le spot, changez d'hébergement ou augmentez le <strong>rayon de confort</strong> du secteur.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Une photo ne positionne rien</td><td class="p-2.5">L'image n'a pas de coordonnées GPS (capture d'écran, réseau social) : utilisez <strong>Pointer sur la carte</strong>.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Des éléments ont disparu d'un jour</td><td class="p-2.5">La suppression d'un secteur ou d'un point extrême détache ce qui lui était rattaché : retrouvez-les sur <strong>Libre</strong> dans l'onglet <strong>Spots & Bons Plans</strong>.</td></tr>
+          <tr><td class="p-2.5 font-semibold text-slate-900 dark:text-white">Voyage vide après un nettoyage du navigateur</td><td class="p-2.5">Le stockage local a été effacé : réimportez le dernier fichier <code>.pvi</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-200 dark:border-slate-800">
+      GeoVoyage v2.4 — guide mis à jour en décembre 2026 · Données conservées sur votre machine · Fonds de carte © les contributeurs OpenStreetMap
+    </p>
+  </section>
+
 </div>
+
+
+
+

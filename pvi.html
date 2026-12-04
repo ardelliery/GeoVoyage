@@ -141,17 +141,19 @@
         </label>
       </div>  
     </div>
+
+    <!-- Frise Chronologique Interactive (Timeline Header) - rang collant du header -->
+    <div class="w-full border-t border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl w-full mx-auto px-4 py-2">
+        <div id="timelineHeader" class="relative bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 flex items-center space-x-2 overflow-x-auto scroll-smooth"></div>
+      </div>
+    </div>
+
+    <div id="mapPickingNotice" class="hidden bg-amber-500 text-slate-950 font-semibold px-4 py-2.5 text-center text-xs flex justify-between items-center shadow-md">
+      <span><i class="fa-solid fa-crosshairs mr-2"></i> Cliquez sur la carte pour définir la position géographique.</span>
+      <button onclick="cancelMapPick()" class="bg-slate-950 text-white px-2.5 py-1 rounded text-xs">Annuler</button>
+    </div>
   </header>
-
-  <!-- Frise Chronologique Interactive (Timeline Header) - Alignée sur le conteneur max-w-7xl -->
-  <div class="max-w-7xl w-full mx-auto px-4 py-2">
-    <div id="timelineHeader" class="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 flex items-center space-x-2 overflow-x-auto scroll-smooth z-[990]"></div>
-  </div>
-
-  <div id="mapPickingNotice" class="hidden bg-amber-500 text-slate-950 font-semibold px-4 py-2.5 text-center text-xs flex justify-between items-center shadow-md z-[1001]">
-    <span><i class="fa-solid fa-crosshairs mr-2"></i> Cliquez sur la carte pour définir la position géographique.</span>
-    <button onclick="cancelMapPick()" class="bg-slate-950 text-white px-2.5 py-1 rounded text-xs">Annuler</button>
-  </div>
 
   <main class="flex-1 max-w-7xl w-full mx-auto p-4 flex flex-col">
 

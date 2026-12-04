@@ -31,7 +31,7 @@ function renderPlanningByDay() {
     html += '<div class="flex items-center space-x-2">';
     html += '<span class="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">' + dayRoute.totalDist.toFixed(1) + ' km</span>';
     if (zone) {
-      html += '<span class="px-2.5 py-1 rounded text-xs font-bold text-white" style="background:' + zone.color + '" onclick="jumpToDay(' + d + ');switchLeftTab(\'structure\');">' + zone.name + '</span>';
+      html += '<span class="px-2.5 py-1 rounded text-xs font-bold" style="background:' + zone.color + ';color:' + (typeof readableTextColor === 'function' ? readableTextColor(zone.color) : '#ffffff') + '" onclick="jumpToDay(' + d + ');switchLeftTab(\'structure\');">' + zone.name + '</span>';
     } else {
       html += '<span class="text-xs bg-slate-200 dark:bg-slate-800 px-2 py-1 rounded">Hors zone</span>';
     }

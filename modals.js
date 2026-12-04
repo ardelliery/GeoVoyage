@@ -401,6 +401,68 @@ function openZoneModal(zoneId = null) {
   openModal('zoneModal');
 }
 
+function quickZoneColor(zoneId, color) {
+  const zone = appState.zones.find(z => z.id === zoneId);
+  if (!zone || !color) return;
+  zone.color = color;
+  if (typeof invalidateRouteCache === 'function') {
+    invalidateRouteCache();
+  }
+  renderApp();
+  saveToLocalStorage();
+}
+
+function applyZonePalette() {
+  const zones = appState.zones;
+  if (!zones || zones.length === 0) {
+    alert("Aucune zone à colorer : ajoute d'abord une zone.");
+    return;
+  }
+  if (typeof buildDistinctPalette !== 'function') {
+    alert("Module de palette indisponible (state.js non chargé).");
+    return;
+  }
+
+  const softWarning = zones.length > ZONE_PALETTE.SOFT_WARN_ZONE_COUNT
+    ? "\n\nNote : au-delà de " + ZONE_PALETTE.SOFT_WARN_ZONE_COUNT + " zones, la distinction visuelle entre certaines teintes devient forcément plus faible."
+    : "";
+  const question = "Réattribuer une palette de " + zones.length + " couleurs optimisées et bien distinctes à toutes les zones ?\n" +
+    "Les couleurs personnalisées seront remplacées." + softWarning;
+  if (!confirm(question)) return;
+
+  const anchors = zones.map(z => {
+    const anchor = (typeof getZoneAnchorPoint === 'function') ? getZoneAnchorPoint(z.id) : null;
+    return (anchor && isFinite(anchor.lat) && isFinite(anchor.lng)) ? anchor : null;
+  });
+
+  const palette = buildDistinctPalette(zones.length, anchors);
+  zones.forEach((zone, i) => {
+    if (palette[i]) zone.color = palette[i];
+  });
+
+  if (typeof invalidateRouteCache === 'function') {
+    invalidateRouteCache();
+  }
+  renderApp();
+  saveToLocalStorage();
+
+  const labs = palette.map(hex => hexToLab(hex));
+  let minDeltaE = Infinity;
+  let minNeighborDeltaE = Infinity;
+  const neighbors = computeZoneNeighborMatrix(anchors);
+  for (let i = 0; i < labs.length; i++) {
+    for (let j = i + 1; j < labs.length; j++) {
+      const d = deltaE76(labs[i], labs[j]);
+      if (d < minDeltaE) minDeltaE = d;
+      if (neighbors[i][j] && d < minNeighborDeltaE) minNeighborDeltaE = d;
+    }
+  }
+  console.log('[Palette] ' + palette.length + ' couleurs attribuées — séparation minimale ΔE = ' +
+    (isFinite(minDeltaE) ? minDeltaE.toFixed(1) : 'n/a') +
+    ' (zones voisines < ' + ZONE_PALETTE.NEIGHBOR_RADIUS_KM + ' km : ' +
+    (isFinite(minNeighborDeltaE) ? minNeighborDeltaE.toFixed(1) : 'n/a') + ')');
+}
+
 function editZone(zoneId) {
   openZoneModal(zoneId);
 }
@@ -890,8 +952,10 @@ async function openHelpModal() {
   try {
     const res = await fetch('help.html');
     if (res.ok) {
-      const mdText = await res.text();
-      container.innerHTML = `<div class="p-6 text-sm text-slate-700 dark:text-slate-300 leading-relaxed space-y-4 font-sans">${formatMarkdownToHtml(mdText)}</div>`;
+      const helpText = await res.text();
+      // help.html est un fragment HTML deja mis en forme : on ne le passe pas au
+      // convertisseur Markdown, qui injecterait des <br><br> et doublerait le padding.
+      container.innerHTML = /^\s*</.test(helpText) ? helpText : formatMarkdownToHtml(helpText);
     } else {
       container.innerHTML = '<div class="p-6 text-center text-red-500">Impossible de charger le fichier help.html</div>';
     }

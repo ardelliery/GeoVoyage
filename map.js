@@ -26,14 +26,16 @@ function renderMapMarkers() {
   }
 
   appState.hotels.forEach(h => {
+    const parentZone = appState.zones.find(z => z.id === h.zoneId);
+    const zoneColor = (parentZone && parentZone.color) ? parentZone.color : '#3b82f6';
     const m = L.marker([h.lat, h.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-blue-600 cursor-pointer" style="width:28px;height:28px;" onclick="centerMapOnCoords(${h.lat}, ${h.lng})"><i class="fa-solid fa-hotel text-xs"></i></div>`, iconSize: [28, 28], iconAnchor: [14, 14] })
+      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker cursor-pointer" style="width:28px;height:28px;background:${zoneColor};" onclick="centerMapOnCoords(${h.lat}, ${h.lng})"><i class="fa-solid fa-hotel text-xs"></i></div>`, iconSize: [28, 28], iconAnchor: [14, 14] })
     }).addTo(map);
-    m.bindPopup(`<b>${h.name}</b><br><span class="text-xs text-slate-500">${h.desc || ''}</span><br><button onclick="locateAndHighlightItem('hotel', '${h.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
+    m.bindPopup(`<b>${h.name}</b>${parentZone ? '<br><span class="text-xs" style="color:' + zoneColor + '">Zone : ' + parentZone.name + '</span>' : ''}<br><span class="text-xs text-slate-500">${h.desc || ''}</span><br><button onclick="locateAndHighlightItem('hotel', '${h.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
     mapMarkers.push(m);
 
     if (h.radiusKm) {
-      const circle = L.circle([h.lat, h.lng], { radius: h.radiusKm * 1000, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.1, weight: 1 }).addTo(map);
+      const circle = L.circle([h.lat, h.lng], { radius: h.radiusKm * 1000, color: zoneColor, fillColor: zoneColor, fillOpacity: 0.1, weight: 1 }).addTo(map);
       mapMarkers.push(circle);
     }
   });

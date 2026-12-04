@@ -321,7 +321,7 @@ function renderTimelineHeader() {
     const btn = document.createElement('button');
     btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition flex items-center space-x-1.5 ${isSelected ? 'ring-2 ring-indigo-500 shadow-lg scale-105' : 'opacity-80 hover:opacity-100'}`;
     btn.style.backgroundColor = color;
-    btn.style.color = '#ffffff';
+    btn.style.color = (typeof readableTextColor === 'function') ? readableTextColor(color) : '#ffffff';
 
     if (isTraveler) {
       const shortDate = deltaToShortDateStr(d);
@@ -330,6 +330,7 @@ function renderTimelineHeader() {
       btn.innerHTML = `<span>J+${d}</span><span class="text-[10px] opacity-80 font-normal">(${deltaToDateStr(d)})</span>`;
     }
 
+    btn.dataset.day = String(d);
     btn.onclick = () => {
       appState.currentSelectedDay = d;
       if (isTraveler) {
@@ -340,6 +341,22 @@ function renderTimelineHeader() {
       }
     };
     container.appendChild(btn);
+  }
+
+  // La frise étant désormais collante, on garde le jour actif dans le champ
+  // visible (recentrage seulement si la pastille est hors champ, pour ne jamais
+  // contrarier un scroll horizontal manuel).
+  const selectedBtn = container.querySelector(`[data-day="${appState.currentSelectedDay}"]`);
+  if (selectedBtn) {
+    const visibleLeft = container.scrollLeft;
+    const visibleRight = visibleLeft + container.clientWidth;
+    const isOffscreen = selectedBtn.offsetLeft < visibleLeft ||
+      (selectedBtn.offsetLeft + selectedBtn.offsetWidth) > visibleRight;
+    if (isOffscreen) {
+      const target = selectedBtn.offsetLeft - (container.clientWidth - selectedBtn.offsetWidth) / 2;
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      container.scrollLeft = Math.max(0, Math.min(target, maxScroll));
+    }
   }
 }
 
@@ -1087,8 +1104,13 @@ function renderStructureUI() {
   const zoneDetailEl = document.createElement('div');
   zoneDetailEl.className = 'bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm mt-2';
   zoneDetailEl.innerHTML = `
-    <div class="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center">
-      <i class="fa-solid fa-map-location-dot mr-2 text-indigo-500"></i>Détail par Zone
+    <div class="flex items-center justify-between gap-2">
+      <div class="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center">
+        <i class="fa-solid fa-map-location-dot mr-2 text-indigo-500"></i>Détail par Zone
+      </div>
+      <button onclick="applyZonePalette()" title="Réattribuer une palette de couleurs optimisées et bien distinctes à toutes les zones (les zones géographiquement proches reçoivent des teintes encore plus contrastées)" class="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition">
+        <i class="fa-solid fa-palette mr-1 text-indigo-500 dark:text-indigo-400"></i>Palette
+      </button>
     </div>
   `;
 
@@ -1120,13 +1142,16 @@ function renderStructureUI() {
       zoneCard.className = 'border border-slate-200 dark:border-slate-800 rounded-lg p-2.5';
 
       let zoneCardInner = `
-        <div class="flex items-center justify-between cursor-pointer hover:opacity-80 transition">
-          <div class="flex items-center space-x-2 flex-1" onclick="jumpToDay(${firstZoneDay});switchLeftTab('planning');">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2 flex-1 cursor-pointer hover:opacity-80 transition" onclick="jumpToDay(${firstZoneDay});switchLeftTab('planning');">
             <span class="w-3 h-3 rounded-full shrink-0" style="background:${zoneColor}"></span>
             <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200">${zone.name}</span>
             <span class="text-[11px] text-slate-500 dark:text-slate-400">J+${comp.checkinDay} -> J+${comp.checkoutDay}</span>
           </div>
           <div class="flex items-center space-x-1 shrink-0">
+            <input type="color" value="${/^#[0-9a-f]{6}$/i.test(zoneColor) ? zoneColor : '#6366f1'}" title="Couleur d'identification de la zone" onclick="event.stopPropagation()" onchange="event.stopPropagation();quickZoneColor('${zone.id}', this.value)" class="w-6 h-6 p-0 rounded cursor-pointer border border-slate-300 dark:border-slate-700 bg-transparent">
+            <button onclick="event.stopPropagation();editZone('${zone.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded transition" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="event.stopPropagation();deleteZone('${zone.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
             <button onclick="event.stopPropagation();moveZoneOrder(${zoneIdx}, -1)" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition" title="Monter"><i class="fa-solid fa-caret-up"></i></button>
             <button onclick="event.stopPropagation();moveZoneOrder(${zoneIdx}, 1)" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition" title="Descendre"><i class="fa-solid fa-caret-down"></i></button>
           </div>
@@ -1913,7 +1938,7 @@ async function generateRoadbookContent() {
             <span class="text-xs font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-1 rounded">
               Total jour : ${dayRouteInfo.isOsrm ? '🚗 ' : ''}${dayRouteInfo.distanceKm.toFixed(1)} km${durText}
             </span>
-            ${currentZone ? `<span class="inline-block px-2.5 py-1 rounded text-xs font-bold text-white" style="background-color: ${currentZone.color}">${currentZone.name}</span>` : '<span class="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded">Sans zone</span>'}
+            ${currentZone ? `<span class="inline-block px-2.5 py-1 rounded text-xs font-bold" style="background-color: ${currentZone.color}; color: ${typeof readableTextColor === 'function' ? readableTextColor(currentZone.color) : '#ffffff'}">${currentZone.name}</span>` : '<span class="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded">Sans zone</span>'}
           </div>
         </div>
     `;
