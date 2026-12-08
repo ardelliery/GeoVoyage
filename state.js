@@ -11,7 +11,20 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+/* ==========================================================================
+   SCHÉMA v2.6 — « attach » est la SEULE représentation du rattachement.
+   Un point (spot ou bon plan) porte au plus UN rattachement :
+     attach: { kind: 'day'|'transit', ref: cid, leg: transitId|null, seq: Number }
+       kind : nature du conteneur (journée du jour J+n, ou trajet inter-sectoriel)
+       ref  : identifiant canonique du conteneur — 'day:3' ou 'transit_z1_z2'
+       leg  : trajet de rattachement (transportable, remappé par position) — null pour un jour
+       seq  : position explicite dans la tournée du conteneur (sinon ordre de déclaration)
+   Les champs v1 (target, dailyItineraries, dailyBonsPlans, transitSpotOrder) sont supprimés.
+   ========================================================================== */
+const STATE_SCHEMA_VERSION = 2;
+
 let appState = {
+  schemaVersion: STATE_SCHEMA_VERSION,
   viewMode: 'designer',
   name: "Mon Voyage GeoVoyage",
   pivotDate: "2025-11-22",
@@ -27,17 +40,15 @@ let appState = {
     { id: 'h_ibis_manosque', name: 'IBIS Manosque', zoneId: 'z_manosque', desc: '3 nuit(s)', nights: 3, lat: 43.8333, lng: 5.7833, radiusKm: 15, url: '' }
   ],
   spots: [
-    { id: 's_beaune', name: 'Beaune', target: 'transit_dep_first', parentId: '', desc: 'Etape spot en transit', lat: 47.0260, lng: 4.8400 }
+    { id: 's_beaune', name: 'Beaune', parentId: '', desc: 'Étape sur le trajet aller', lat: 47.0260, lng: 4.8400,
+      attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 0 } }
   ],
   bonsPlans: [
-    { id: 'bp_mouette', title: 'La mouette à vélo', category: 'Conseil pratique', target: 'transit_dep_first', lat: 47.0260, lng: 4.8400, desc: '' },
-    { id: 'bp_rn7', title: 'Resto de la RN7', category: 'Restaurant', target: 'transit_dep_first', lat: 46.5667, lng: 4.9000, desc: '' }
+    { id: 'bp_mouette', title: 'La mouette à vélo', category: 'Conseil pratique', lat: 47.0260, lng: 4.8400, desc: '',
+      attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 1 } },
+    { id: 'bp_rn7', title: 'Resto de la RN7', category: 'Restaurant', lat: 46.5667, lng: 4.9000, desc: '',
+      attach: { kind: 'day', ref: 'day:1', leg: null, seq: 0 } }
   ],
-  dailyItineraries: {},
-  dailyBonsPlans: {},
-  transitSpotOrder: {
-    'transit_dep_first': ['s_beaune']
-  },
   mapFocusMode: false,
   isCacheStale: false,
   routeCache: {}
@@ -52,174 +63,900 @@ let shouldFitBoundsOnce = true;
 // === IndexedDB pour la persistance des données (fonctionne avec file://) ===
 const DB_NAME = 'GeoVoyageDB';
 const DB_STORE = 'appState';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const STATE_KEY = 'mainState';
+const STATE_BACKUP_KEY = 'mainState.v1.bak';
 
-function saveToLocalStorage() {
+const LAST_MIGRATION = { report: null };
+
+/**
+ * Ouvre (et migre) la base GeoVoyage.
+ * La migration v1 -> v2 s'exécute OBLIGATOIREMENT dans la transaction 'versionchange'
+ * fournie par onupgradeneeded : il est interdit d'y rappeler indexedDB.open()
+ * (la base y est verrouillée jusqu'à la fin de la montée de version).
+ */
+function openGeoVoyageDb() {
   return new Promise((resolve, reject) => {
+    let request = null;
     try {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      
-      request.onerror = () => {
-        console.error("Erreur IndexedDB lors de la sauvegarde", request.error);
-        reject(request.error);
-      };
-      
-      request.onupgradeneeded = (event) => {
-        const db = event.target.result;
-        if (!db.objectStoreNames.contains(DB_STORE)) {
-          db.createObjectStore(DB_STORE);
-          console.log("IndexedDB: store créé");
+      request = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error(
+      "Montée de version bloquée : fermez les autres onglets ouverts sur GeoVoyage puis rechargez."
+    ));
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) {
+        db.createObjectStore(DB_STORE);
+        console.log("[IndexedDB] store créé");
+        return;
+      }
+      if (event.oldVersion === 0 || event.oldVersion >= DB_VERSION) return;
+
+      const store = event.target.transaction.objectStore(DB_STORE);
+      const getReq = store.get(STATE_KEY);
+      getReq.onsuccess = () => {
+        const raw = getReq.result;
+        if (!raw || typeof raw !== 'object' || raw.schemaVersion === STATE_SCHEMA_VERSION) return;
+        try {
+          store.put(raw, STATE_BACKUP_KEY);
+          const migrated = migrateStateV1ToV2(raw);
+          store.put(migrated.state, STATE_KEY);
+          LAST_MIGRATION.report = migrated.report;
+          console.log("[Migration] v1 -> v2 : " + summarizeMigrationReport(migrated.report)
+            + " — copie de sécurité : " + STATE_BACKUP_KEY);
+        } catch (err) {
+          console.error("[Migration] échec v1 -> v2 (original conservé dans " + STATE_BACKUP_KEY + ")", err);
         }
       };
-      
-      request.onsuccess = (event) => {
-        const db = event.target.result;
-        const transaction = db.transaction([DB_STORE], 'readwrite');
-        const store = transaction.objectStore(DB_STORE);
-        const putRequest = store.put(appState, 'mainState');
-        
-        putRequest.onsuccess = () => {
-          console.log("IndexedDB: données sauvegardées avec succès");
-          resolve();
-        };
-        
-        putRequest.onerror = () => {
-          console.error("Erreur lors de l'écriture IndexedDB", putRequest.error);
-          reject(putRequest.error);
-        };
-        
-        transaction.oncomplete = () => {
-          db.close();
-        };
+      getReq.onerror = () => console.error("[Migration] lecture de l'état v1 impossible", getReq.error);
+    };
+
+    request.onsuccess = (event) => resolve(event.target.result);
+  });
+}
+
+function saveToLocalStorage() {
+  return openGeoVoyageDb().then((db) => new Promise((resolve) => {
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      try { db.close(); } catch (e) { /* déjà fermé */ }
+      if (err) console.error("Erreur de sauvegarde IndexedDB", err);
+      resolve();
+    };
+    try {
+      const transaction = db.transaction([DB_STORE], 'readwrite');
+      transaction.objectStore(DB_STORE).put(appState, STATE_KEY);
+      transaction.oncomplete = () => finish(null);
+      transaction.onerror = () => finish(transaction.error);
+      transaction.onabort = () => finish(transaction.error);
+    } catch (e) {
+      finish(e);
+    }
+  }));
+}
+
+async function loadFromLocalStorage() {
+  let db = null;
+  try {
+    db = await openGeoVoyageDb();
+  } catch (e) {
+    console.error("Erreur IndexedDB lors du chargement", e);
+    return false;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      try { db.close(); } catch (e) { /* déjà fermé */ }
+      resolve(value);
+    };
+
+    try {
+      const transaction = db.transaction([DB_STORE], 'readonly');
+      const getRequest = transaction.objectStore(DB_STORE).get(STATE_KEY);
+
+      getRequest.onsuccess = () => {
+        const raw = getRequest.result;
+        if (!raw || typeof raw !== 'object') {
+          console.warn("[IndexedDB] Aucune donnée sauvegardée trouvée");
+          finish(false);
+          return;
+        }
+        appState = normalizeState(raw);
+        console.log("[IndexedDB] === DONNÉES CHARGÉES (schéma v" + (appState.schemaVersion || '?') + ") ==="
+          + " | zones: " + (appState.zones?.length || 0)
+          + " | spots: " + (appState.spots?.length || 0)
+          + " | bons plans: " + (appState.bonsPlans?.length || 0));
+        finish(true);
+      };
+
+      getRequest.onerror = () => {
+        console.error("Erreur lors de la lecture IndexedDB", getRequest.error);
+        finish(false);
+      };
+      transaction.onabort = () => {
+        console.error("Transaction de lecture interrompue", transaction.error);
+        finish(false);
       };
     } catch (e) {
-      console.error("Erreur de sauvegarde IndexedDB", e);
-      reject(e);
+      console.error("Erreur de chargement IndexedDB", e);
+      finish(false);
     }
   });
 }
 
-async function loadFromLocalStorage() {
-  return new Promise(async (resolve) => {
-    try {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
-      
-      request.onerror = () => {
-        console.error("Erreur IndexedDB lors du chargement", request.error);
-        resolve(false);
-      };
-      
-      request.onupgradeneeded = (event) => {
-        const db = event.target.result;
-        if (!db.objectStoreNames.contains(DB_STORE)) {
-          db.createObjectStore(DB_STORE);
-          console.log("IndexedDB: store créé");
-        }
-      };
-      
-      request.onsuccess = (event) => {
-        const db = event.target.result;
-        const transaction = db.transaction([DB_STORE], 'readonly');
-        const store = transaction.objectStore(DB_STORE);
-        const getRequest = store.get('mainState');
-        
-        getRequest.onsuccess = async () => {
-          if (getRequest.result) {
-            const parsed = getRequest.result;
-            console.log("[IndexedDB] === DONNÉES CHARGÉES ===");
-            console.log("[IndexedDB] Zones:", parsed.zones?.length || 0);
-            if (parsed.zones) {
-              parsed.zones.forEach((z, i) => console.log(`[IndexedDB]   Zone ${i}: "${z.name}" (${z.id})`));
-            }
-            console.log("[IndexedDB] Spots:", parsed.spots?.length || 0);
-            if (parsed.spots) {
-              parsed.spots.forEach((s, i) => console.log(`[IndexedDB]   Spot ${i}: "${s.name}" (${s.id})`));
-            }
-            console.log("[IndexedDB] Hôtels:", parsed.hotels?.length || 0);
-            if (parsed.hotels) {
-              parsed.hotels.forEach((h, i) => console.log(`[IndexedDB]   Hôtel ${i}: "${h.name}" (${h.id})`));
-            }
-            console.log("[IndexedDB] Bons Plans:", parsed.bonsPlans?.length || 0);
-            appState = parsed;
-            if (!appState.dailyBonsPlans) appState.dailyBonsPlans = {};
-            if (!appState.transitSpotOrder) appState.transitSpotOrder = {};
-            if (!appState.customTransits) appState.customTransits = [];
-            if (!appState.activeTab) appState.activeTab = 'structure';
-            if (!appState.viewMode) appState.viewMode = 'designer';
-            if (!appState.name) appState.name = "Mon Voyage GeoVoyage";
-            if (appState.mapFocusMode === undefined) appState.mapFocusMode = false;
-            if (appState.isCacheStale === undefined) appState.isCacheStale = false;
-            if (!appState.routeCache) appState.routeCache = {};
-            if (appState.spots) appState.spots.forEach(s => { if (s.parentId === undefined) s.parentId = ''; });
-            
-            console.log("[IndexedDB] === appState après chargement ===");
-            console.log("[IndexedDB] Zones:", appState.zones?.length || 0);
-            console.log("[IndexedDB] Spots:", appState.spots?.length || 0);
-            
-            db.close();
-            updateRecalculateButtonState();
-            resolve(true);
-          } else {
-            console.warn("[IndexedDB] Aucune donnée sauvegardée trouvée");
-            db.close();
-            resolve(false);
-          }
-        };
-        
-        getRequest.onerror = () => {
-          console.error("Erreur lors de la lecture IndexedDB", getRequest.error);
-          db.close();
-          resolve(false);
-        };
-      };
-    } catch (e) {
-      console.error("Erreur de chargement IndexedDB", e);
-      resolve(false);
-    }
+/* ==========================================================================
+   RATTACHEMENTS (attach) — PRIMITIVES UNIQUES — v2.6
+   Toute écriture du rattachement passe par setAttachment() : il ne peut plus
+   exister deux chemins d'écriture divergents (cause de FON-054 / FON-124 / FON-132).
+   Un item (spot ou bon plan) porte 0 ou 1 rattachement ; le détacher ne supprime
+   jamais l'item, qui reste dans la banque.
+   ========================================================================== */
+
+const ATTACH_KIND = { DAY: 'day', TRANSIT: 'transit' };
+const ITEM_TYPE = { SPOT: 'spot', BONPLAN: 'bonplan' };
+
+function dayCid(day) { return ATTACH_KIND.DAY + ':' + Number(day); }
+function isDayCid(cid) { return typeof cid === 'string' && cid.indexOf(ATTACH_KIND.DAY + ':') === 0; }
+function dayFromCid(cid) {
+  if (!isDayCid(cid)) return null;
+  const n = Number(String(cid).slice(ATTACH_KIND.DAY.length + 1));
+  return Number.isFinite(n) ? n : null;
+}
+
+function attachmentFromCid(cid) {
+  const value = String(cid);
+  return isDayCid(value)
+    ? { kind: ATTACH_KIND.DAY, ref: value, leg: null, seq: 0 }
+    : { kind: ATTACH_KIND.TRANSIT, ref: value, leg: value, seq: 0 };
+}
+
+function itemListOf(state, itemType) {
+  const s = state || appState;
+  const list = itemType === ITEM_TYPE.BONPLAN ? s.bonsPlans : s.spots;
+  return Array.isArray(list) ? list : [];
+}
+
+function findItem(itemType, id, state) {
+  return itemListOf(state, itemType).find(it => it && it.id === id) || null;
+}
+
+function getAttachment(item) { return (item && item.attach) ? item.attach : null; }
+function cidOfItem(item) { return (item && item.attach && item.attach.ref) ? String(item.attach.ref) : null; }
+function isItemAttached(item) { return !!cidOfItem(item); }
+
+function forEachItem(fn, state) {
+  [ITEM_TYPE.SPOT, ITEM_TYPE.BONPLAN].forEach(type => {
+    itemListOf(state, type).forEach(item => fn(item, type));
   });
+}
+
+/** Un cid est valide s'il désigne une journée existante ou un trajet existant. */
+function isValidCid(cid, state) {
+  if (!cid) return false;
+  const value = String(cid);
+  const day = dayFromCid(value);
+  if (day !== null) return Number.isInteger(day) && day >= 0 && day < getTotalDays(state);
+  return getTransits(state).some(t => t && t.id === value);
+}
+
+/**
+ * Séquence ordonnée des items d'un conteneur : [{ itemType, id, item, seq }]
+ * Ordre : seq explicite quand elle existe, sinon ordre de déclaration.
+ */
+function getContainerSequence(cid, state) {
+  if (!cid) return [];
+  const value = String(cid);
+  const rows = [];
+  forEachItem((item, type) => {
+    if (!item.attach || String(item.attach.ref || '') !== value) return;
+    const seq = Number.isFinite(item.attach.seq) ? Number(item.attach.seq) : Number.MAX_SAFE_INTEGER;
+    rows.push({ itemType: type, id: item.id, item: item, seq: seq, decl: rows.length });
+  }, state);
+  rows.sort((a, b) => (a.seq - b.seq) || (a.decl - b.decl));
+  return rows;
+}
+
+function getContainerItemIds(cid, state) {
+  return getContainerSequence(cid, state).map(r => ({ itemType: r.itemType, id: r.id }));
+}
+
+/** Recalcule seq = position (0..n-1) pour tout un conteneur. */
+function resequenceContainer(cid, state) {
+  if (!cid) return;
+  getContainerSequence(cid, state).forEach((row, index) => {
+    if (row.item.attach.seq !== index) row.item.attach.seq = index;
+  });
+}
+
+
+/**
+ * SEULE ÉCRITURE DU RATTACHEMENT.
+ * @param {string} itemType  'spot' | 'bonplan'
+ * @param {string} id        identifiant de l'item
+ * @param {string|null} cid  conteneur cible ('day:3' / identifiant de trajet) ou null pour libérer
+ * @returns {{ok:boolean, previous:Object|null, cid:string|null, message:string}}
+ */
+function setAttachment(itemType, id, cid, state) {
+  const s = state || appState;
+  const item = findItem(itemType, id, s);
+  if (!item) return { ok: false, previous: null, cid: null, message: 'Élément introuvable.' };
+
+  const nextCid = cid ? String(cid) : null;
+  if (nextCid && !isValidCid(nextCid, s)) {
+    return { ok: false, previous: item.attach || null, cid: cidOfItem(item), message: 'Conteneur inexistant : rattachement inchangé.' };
+  }
+
+  const previous = item.attach
+    ? { kind: item.attach.kind, ref: String(item.attach.ref), leg: item.attach.leg || null }
+    : null;
+
+  const seq = nextCid ? getContainerSequence(nextCid, s).length : 0;
+  item.attach = nextCid ? Object.assign(attachmentFromCid(nextCid), { seq: seq }) : null;
+
+  if (previous && previous.ref !== nextCid) resequenceContainer(previous.ref, s);
+  if (nextCid) resequenceContainer(nextCid, s);
+
+  return {
+    ok: true,
+    previous: previous,
+    cid: nextCid,
+    message: nextCid ? 'Rattachement enregistré.' : 'Point rendu libre — il reste dans la banque.'
+  };
+}
+
+/** Détacher : l'item redevient libre, il n'est jamais supprimé du voyage. */
+function removeAttachment(itemType, id, state) {
+  return setAttachment(itemType, id, null, state);
+}
+
+/** Déplacer d'une position dans la tournée de son propre conteneur. */
+function moveAttachment(itemType, id, direction, state) {
+  const s = state || appState;
+  const item = findItem(itemType, id, s);
+  const cid = cidOfItem(item);
+  if (!cid) return { ok: false, message: 'Aucun rattachement à réordonner.' };
+
+  const rows = getContainerSequence(cid, s);
+  const from = rows.findIndex(r => r.itemType === itemType && r.id === id);
+  const to = from + Number(direction || 0);
+  if (from < 0 || to < 0 || to >= rows.length) return { ok: false, message: 'Position déjà en bout de tournée.' };
+
+  const moved = rows.splice(from, 1)[0];
+  rows.splice(to, 0, moved);
+  rows.forEach((row, index) => { row.item.attach.seq = index; });
+  return { ok: true, cid: cid, index: to, message: 'Ordre de tournée mis à jour.' };
+}
+
+/**
+ * ⇄ Basculer le point entre le trajet du jour et la tournée de la journée.
+ * Message explicite quand le conteneur cible n'existe pas : rien n'est perdu,
+ * l'utilisateur reste sur la page.
+ */
+function toggleAttachmentContainer(itemType, id, state) {
+  const s = state || appState;
+  const item = findItem(itemType, id, s);
+  const cid = cidOfItem(item);
+  if (!cid) return { ok: false, message: "Ce point n'a aucun rattachement à basculer." };
+
+  const day = dayFromCid(cid);
+  if (day !== null) {
+    const legs = getLegsForDay(day, s);
+    if (!legs.length) {
+      return { ok: false, message: 'Aucun trajet ce jour-là : ajoutez une étape depuis un trajet, ou libérez le point.' };
+    }
+    return setAttachment(itemType, id, legs[0].id, s);
+  }
+
+  const transit = getTransits(s).find(t => t && t.id === cid);
+  const targetDay = (transit && Number.isFinite(Number(transit.day)))
+    ? Number(transit.day)
+    : Number(s.currentSelectedDay || 0);
+  return setAttachment(itemType, id, dayCid(targetDay), s);
+}
+
+/** Trajets du jour (un seul par construction, cf. getTransits). */
+function getLegsForDay(day, state) {
+  const wanted = Number(day);
+  return getTransits(state).filter(t => t && Number(t.day) === wanted);
+}
+
+/**
+ * Tournée du jour : étapes des trajets du jour (dans l'ordre des jambes), puis
+ * points rattachés à la journée. Une liste, une numérotation, une somme.
+ */
+function getDayTour(day, state) {
+  const rows = [];
+  getLegsForDay(day, state).forEach(t => {
+    getContainerSequence(t.id, state).forEach(r => {
+      rows.push(Object.assign({}, r, { cid: t.id, kind: ATTACH_KIND.TRANSIT, transit: t }));
+    });
+  });
+  getContainerSequence(dayCid(day), state).forEach(r => {
+    rows.push(Object.assign({}, r, { cid: dayCid(day), kind: ATTACH_KIND.DAY, transit: null }));
+  });
+  return rows;
+}
+
+/** Libellé normalisé d'un trajet : « Trajet X → Y » (une seule formulation). */
+function transitLabel(transit, state) {
+  if (!transit) return 'Trajet inconnu';
+  const ends = getTransitEnds(transit, state);
+  if (ends.from && ends.to) return 'Trajet ' + ends.from.name + ' → ' + ends.to.name;
+  return transit.name || String(transit.id);
+}
+
+/** Libellé lisible d'un conteneur ; null => « aucun rattachement ». */
+function getContainerLabel(cid, state) {
+  if (!cid) return 'Aucun rattachement — point libre';
+  const day = dayFromCid(cid);
+  if (day !== null) return 'Journée du ' + deltaToDateStr(day) + ' (J+' + day + ')';
+  const transit = getTransits(state).find(t => t && t.id === String(cid));
+  return transit ? transitLabel(transit, state) : 'Conteneur introuvable (' + cid + ')';
+}
+
+function attachLabel(attach, state) {
+  if (!attach || !attach.ref) return 'Aucun rattachement — point libre';
+  if (attach.kind === ATTACH_KIND.TRANSIT) return 'Étape de « ' + getContainerLabel(attach.ref, state) + ' »';
+  return 'Étape de la ' + getContainerLabel(attach.ref, state);
+}
+
+
+/* ==========================================================================
+   MIGRATION v1 -> v2 : attach redevient la seule représentation
+   ========================================================================== */
+
+/** Vrai si l'état porte encore au moins un champ de rattachement v1. */
+function hasLegacyAttachments(s) {
+  if (!s || typeof s !== 'object') return false;
+  if (s.dailyItineraries || s.dailyBonsPlans || s.transitSpotOrder) return true;
+  return itemListOf(s, ITEM_TYPE.SPOT).concat(itemListOf(s, ITEM_TYPE.BONPLAN))
+    .some(it => it && Object.prototype.hasOwnProperty.call(it, 'target'));
+}
+
+/** Index des tables de rattachement v1 : itemId -> [{ ref: cid, seq }] */
+function buildLegacyIndexes(s) {
+  const idx = { day: {}, dayBp: {}, order: {} };
+  Object.keys(s.dailyItineraries || {}).forEach(d => {
+    (s.dailyItineraries[d] || []).forEach((id, i) => {
+      (idx.day[id] = idx.day[id] || []).push({ ref: dayCid(d), seq: i });
+    });
+  });
+  Object.keys(s.dailyBonsPlans || {}).forEach(d => {
+    (s.dailyBonsPlans[d] || []).forEach((id, i) => {
+      (idx.dayBp[id] = idx.dayBp[id] || []).push({ ref: dayCid(d), seq: i });
+    });
+  });
+  // transitSpotOrder ne couvrait que les spots en v2.4 : un bon plan rattaché à un
+  // trajet n'y figurait pas, son rang vient donc de son ordre de déclaration.
+  Object.keys(s.transitSpotOrder || {}).forEach(tid => {
+    idx.order[tid] = (s.transitSpotOrder[tid] || []).slice();
+  });
+  return idx;
+}
+
+/** En cas de double affectation v1, la journée retenue est celle du secteur le plus proche. */
+function resolveDayCollision(item, dayHits, s) {
+  if (!dayHits || dayHits.length === 0) return null;
+  if (dayHits.length === 1) return dayHits[0];
+  let best = dayHits[0];
+  let bestScore = Infinity;
+  dayHits.forEach(hit => {
+    const zone = getZoneForDay(dayFromCid(hit.ref), s);
+    const anchor = zone ? getZoneAnchorPoint(zone.id, s) : null;
+    const score = (anchor && Number.isFinite(item.lat) && Number.isFinite(item.lng))
+      ? haversineDistanceKm(item.lat, item.lng, anchor.lat, anchor.lng)
+      : Number.MAX_SAFE_INTEGER;
+    if (score < bestScore) { bestScore = score; best = hit; }
+  });
+  return best;
+}
+
+/**
+ * Convertit les traces v1 d'un item en un attach v2 (une seule relation).
+ * Règle : le trajet gagne sur la journée (c'est lui qui portait la distance en
+ * v2.4) et l'autre présence est signalée. Rien n'est détruit en silence : une
+ * cible de trajet disparue reste visible, marquée orpheline, réparable en un clic.
+ */
+function buildSyntheticAttach(item, itemType, indexes, validTransits, s) {
+  const legId = item.target ? String(item.target) : null;
+  const dayHits = (itemType === ITEM_TYPE.BONPLAN ? indexes.dayBp : indexes.day)[item.id] || [];
+
+  const presences = [];
+  if (legId) {
+    presences.push({
+      ref: legId,
+      seq: (indexes.order[legId] || []).indexOf(item.id),
+      source: validTransits.indexOf(legId) === -1 ? 'target-mort' : 'target'
+    });
+  }
+  dayHits.forEach(hit => presences.push({ ref: hit.ref, seq: hit.seq, source: 'table-jour' }));
+
+  const transitPresence = presences.find(h => h.source === 'target');
+  const dayPresence = resolveDayCollision(item, dayHits, s);
+  const carrier = transitPresence || dayPresence || presences[0] || null;
+  // Rang inconnu (bon plan rattaché à un trajet, absent de transitSpotOrder) :
+  // il vient APRÈS les étapes explicitement ordonnées, comme en v2.4.
+  const attach = carrier
+    ? Object.assign(attachmentFromCid(carrier.ref), { seq: (carrier.seq >= 0 ? carrier.seq : Number.MAX_SAFE_INTEGER) })
+    : null;
+
+  return {
+    attach: attach,
+    ambiguous: presences.length > 1,
+    orphan: !!legId && validTransits.indexOf(legId) === -1,
+    carrier: carrier,
+    hits: presences
+  };
+}
+
+/** Tous les cid de conteneurs portant au moins un item (trajets + journées). */
+function attachedContainerIds(s) {
+  const set = [];
+  forEachItem((item) => {
+    const cid = cidOfItem(item);
+    if (cid && set.indexOf(cid) === -1) set.push(cid);
+  }, s);
+  return set;
+}
+
+function dayCidsWithItems(s) {
+  return attachedContainerIds(s).filter(isDayCid);
+}
+
+/**
+ * ÉCRIT LA CONVERSION : fabrique attach à partir des tables v1 puis supprime
+ * target / dailyItineraries / dailyBonsPlans / transitSpotOrder.
+ * Idempotent : sur un état déjà v2, il valide les cibles et re-numérote les séquences.
+ */
+function normalizeAttachments(s) {
+  const state = s || appState;
+  const report = { built: 0, ambiguous: 0, orphan: 0, free: 0, details: [] };
+  const legacy = hasLegacyAttachments(state);
+  const validTransits = getTransits(state).map(t => t.id);
+  const indexes = buildLegacyIndexes(state);
+
+  forEachItem((item, type) => {
+    if (!item || typeof item !== 'object') return;
+
+    if (item.attach && item.attach.ref) {
+      const cid = String(item.attach.ref);
+      const day = dayFromCid(cid);
+      if (day === null && validTransits.indexOf(cid) === -1) {
+        item.attach.orphan = true;
+        report.orphan++;
+        report.details.push({ id: item.id, kind: 'trajet-disparu', from: cid });
+      } else {
+        delete item.attach.orphan;
+      }
+      if (day !== null) item.attach.leg = null;
+      if (!Number.isFinite(item.attach.seq)) item.attach.seq = 0;
+    } else if (legacy) {
+      const synth = buildSyntheticAttach(item, type, indexes, validTransits, state);
+      item.attach = synth.attach || null;
+      if (synth.attach) {
+        report.built++;
+        if (synth.ambiguous) {
+          report.ambiguous++;
+          report.details.push({
+            id: item.id,
+            kind: 'double-affectation',
+            from: synth.hits.map(h => h.ref + '(' + h.source + ')').join(' + ')
+          });
+        }
+      } else {
+        report.free++;
+      }
+      if (synth.orphan) {
+        report.orphan++;
+        if (item.attach) item.attach.orphan = true;
+        report.details.push({ id: item.id, kind: 'trajet-disparu', from: String(item.target) });
+      }
+    } else {
+      item.attach = item.attach || null;
+      report.free++;
+    }
+    delete item.target;
+  }, state);
+
+  delete state.dailyItineraries;
+  delete state.dailyBonsPlans;
+  delete state.transitSpotOrder;
+
+  attachedContainerIds(state).forEach(cid => resequenceContainer(cid, state));
+  return report;
+}
+
+/** Résume un rapport de migration en une phrase lisible. */
+function summarizeMigrationReport(report) {
+  if (!report) return 'aucun rapport';
+  const bits = [report.built + ' rattachement(s) converti(s)'];
+  if (report.ambiguous) bits.push(report.ambiguous + ' double(s) affectation(s) résolue(s) au profit du trajet');
+  if (report.orphan) bits.push(report.orphan + ' rattachement(s) orphelin(s) à réparer');
+  bits.push(report.free + ' point(s) libre(s)');
+  return bits.join(' · ');
+}
+
+/** Jeu d'épreuve complet : paquet v1 -> { state v2, rapport }. */
+function migrateStateV1ToV2(raw) {
+  const s = (raw && typeof raw === 'object') ? JSON.parse(JSON.stringify(raw)) : {};
+  const legacySnapshot = {
+    dailyItineraries: s.dailyItineraries || null,
+    dailyBonsPlans: s.dailyBonsPlans || null,
+    transitSpotOrder: s.transitSpotOrder || null,
+    targets: itemListOf(s, ITEM_TYPE.SPOT).concat(itemListOf(s, ITEM_TYPE.BONPLAN))
+      .filter(it => it && it.target).map(it => ({ id: it.id, target: it.target }))
+  };
+  const from = s.schemaVersion || 1;
+  const report = normalizeAttachments(s);
+  s.migration = {
+    from: from,
+    to: STATE_SCHEMA_VERSION,
+    at: new Date().toISOString(),
+    backupKey: STATE_BACKUP_KEY,
+    legacy: legacySnapshot
+  };
+  return { state: normalizeState(s, { skipAttachmentMigration: true }), report: report };
+}
+
+/** Valeurs par défaut + mise à plat du schéma. Tout état manipulé passe par ici. */
+function normalizeState(raw, options) {
+  const s = (raw && typeof raw === 'object') ? raw : {};
+  s.viewMode = s.viewMode === 'traveler' ? 'traveler' : 'designer';
+  s.name = s.name || 'Mon Voyage GeoVoyage';
+  s.pivotDate = s.pivotDate || new Date().toISOString().split('T')[0];
+  const sel = Number(s.currentSelectedDay);
+  s.currentSelectedDay = (Number.isFinite(sel) && sel >= 0) ? Math.floor(sel) : 0;
+  s.activeTab = s.activeTab || 'structure';
+  s.departurePoint = s.departurePoint || { name: 'Départ', lat: 48.591, lng: 2.217 };
+  s.arrivalPoint = s.arrivalPoint || { name: 'Arrivée', lat: 43.8333, lng: 5.7833 };
+  ['zones', 'hotels', 'bonsPlans'].forEach(key => { if (!Array.isArray(s[key])) s[key] = []; });
+  if (!Array.isArray(s.customTransits)) s.customTransits = Object.values(s.customTransits || {});
+  if (!Array.isArray(s.spots)) s.spots = [];
+  s.spots.forEach(it => { if (it && it.parentId === undefined) it.parentId = ''; });
+  s.mapFocusMode = !!s.mapFocusMode;
+  s.isCacheStale = s.isCacheStale === undefined ? true : !!s.isCacheStale;
+  s.routeCache = (s.routeCache && typeof s.routeCache === 'object') ? s.routeCache : {};
+
+  if (!options || !options.skipAttachmentMigration) normalizeAttachments(s);
+  s.schemaVersion = STATE_SCHEMA_VERSION;
+  return s;
+}
+
+/* ==========================================================================
+   GÉOMÉTRIE DES JAMBES — une seule résolution des extrémités, un seul mode de calcul
+   ========================================================================== */
+
+/**
+ * Distance point → segment (approximation locale plane : suffisante pour un tri,
+ * un seuil d'alerte et une suggestion de proximité).
+ */
+function distanceToSegmentKm(point, from, to) {
+  if (!point || !from || !to) return Number.MAX_SAFE_INTEGER;
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return Number.MAX_SAFE_INTEGER;
+  const rad = Math.PI / 180;
+  const kx = Math.cos((from.lat + to.lat) / 2 * rad) * 111.32;
+  const ky = 110.57;
+  const ax = from.lng * kx, ay = from.lat * ky;
+  const bx = to.lng * kx, by = to.lat * ky;
+  const px = point.lng * kx, py = point.lat * ky;
+  const dx = bx - ax, dy = by - ay;
+  const lengthSq = dx * dx + dy * dy;
+  let t = lengthSq ? ((px - ax) * dx + (py - ay) * dy) / lengthSq : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function usablePoint(p) {
+  return (p && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    ? { name: p.name || '', lat: p.lat, lng: p.lng }
+    : null;
+}
+
+/**
+ * Extrémités effectives d'un trajet { from, to } : SEUL chemin de résolution,
+ * partagé par les distances, le sélecteur de rattachement et la cohérence.
+ * Pas de repli sur departurePoint/arrivalPoint pour un trajet inter-sectoriel :
+ * sans ancre, le trajet ne peut pas être calculé, et c'est voulu.
+ */
+function getTransitEnds(transit, s) {
+  const state = s || appState;
+  if (!transit) return { from: null, to: null };
+
+  let from = null;
+  let to = null;
+  if (transit.id === 'transit_dep_first') {
+    from = transit.fromPoint || state.departurePoint;
+    to = transit.toPoint || (transit.toZone ? getZoneAnchorPoint(transit.toZone.id, state) : null);
+  } else if (transit.id === 'transit_last_arr') {
+    from = transit.fromPoint || (transit.fromZone ? getZoneAnchorPoint(transit.fromZone.id, state) : null);
+    to = transit.toPoint || state.arrivalPoint;
+  } else {
+    from = transit.fromPoint || (transit.from ? getZoneAnchorPoint(transit.from.id, state) : null);
+    to = transit.toPoint || (transit.to ? getZoneAnchorPoint(transit.to.id, state) : null);
+  }
+  return { from: usablePoint(from), to: usablePoint(to) };
+}
+
+/**
+ * Distance ajoutée par les étapes d'un trajet (trajet plein, non tronçonné :
+ * même règle de calcul qu'en v2.4).
+ */
+function getLegDetourKm(transit, rows, s) {
+  const state = s || appState;
+  if (!transit) return 0;
+  const list = rows || getContainerSequence(transit.id, state);
+  if (!list.length) return 0;
+  const ends = getTransitEnds(transit, state);
+  if (!ends.from || !ends.to) return 0;
+
+  let prev = ends.from;
+  let total = 0;
+  list.forEach(row => {
+    const item = (row && row.item) ? row.item : row;
+    if (!item) return;
+    total += haversineDistanceKm(prev.lat, prev.lng, item.lat, item.lng);
+    prev = item;
+  });
+  return total + haversineDistanceKm(prev.lat, prev.lng, ends.to.lat, ends.to.lng);
+}
+
+/**
+ * Position stable d'un trajet dans la séquence des secteurs :
+ * aller = -1, inter-sectoriel = index de la zone de départ, retour = nombre de zones.
+ * Un trajet hors séquence (ajout manuel) porte son identifiant : il n'est pas transportable.
+ */
+function getLegPosition(transit, s) {
+  const state = s || appState;
+  if (!transit) return null;
+  if (transit.id === 'transit_dep_first') return 'pos:-1';
+  if (transit.id === 'transit_last_arr') return 'pos:' + (state.zones || []).length;
+
+  const zones = state.zones || [];
+  const fromId = transit.from ? transit.from.id : (transit.fromZone ? transit.fromZone.id : null);
+  const fromIdx = zones.findIndex(z => z.id === fromId);
+  if (fromIdx >= 0) return 'pos:' + fromIdx;
+
+  const toId = transit.to ? transit.to.id : (transit.toZone ? transit.toZone.id : null);
+  const toIdx = zones.findIndex(z => z.id === toId);
+  if (toIdx > 0) return 'pos:' + (toIdx - 1);
+
+  return 'id:' + transit.id;
+}
+
+/** Image { transitId -> position } à prendre AVANT toute mutation de la séquence des secteurs. */
+function legPositionsSnapshot(s) {
+  const state = s || appState;
+  const snapshot = {};
+  getTransits(state).forEach(t => { snapshot[t.id] = getLegPosition(t, state); });
+  return snapshot;
+}
+
+/**
+ * Après permutation / insertion / suppression de secteurs, le rattachement suit la
+ * POSITION de la jambe et non plus son identifiant : « A → B » et « B → A » occupent
+ * la même position et le point reste attaché. Une position disparue n'est JAMAIS
+ * effacée : elle devient une réparation proposée dans l'analyse de cohérence.
+ */
+function remapAttachmentsByLegPosition(previousPositions, s) {
+  const state = s || appState;
+  const transits = getTransits(state);
+  const byPosition = {};
+  transits.forEach(t => {
+    const position = getLegPosition(t, state);
+    if (position && byPosition[position] === undefined) byPosition[position] = t.id;
+  });
+  const validIds = transits.map(t => t.id);
+  const result = { kept: 0, moved: 0, orphans: [] };
+
+  forEachItem((item) => {
+    const attach = item.attach;
+    if (!attach || attach.kind !== ATTACH_KIND.TRANSIT) return;
+
+    const legId = attach.leg ? String(attach.leg) : String(attach.ref);
+    const knownLeg = validIds.indexOf(legId) !== -1;
+    let position = previousPositions ? previousPositions[legId] : undefined;
+    if (position === undefined && knownLeg) {
+      position = getLegPosition(transits.find(t => t.id === legId), state);
+    }
+    const transportable = position !== undefined && position !== null && String(position).indexOf('id:') !== 0;
+    const nextLegId = transportable ? byPosition[position] : null;
+
+    if (!nextLegId) {
+      if (validIds.indexOf(String(attach.ref)) === -1) {
+        attach.orphan = true;
+        attach.leg = legId;
+        result.orphans.push({ id: item.id, from: String(attach.ref) });
+      }
+      return;
+    }
+
+    const changed = String(attach.ref) !== String(nextLegId);
+    attach.ref = String(nextLegId);
+    attach.leg = String(nextLegId);
+    attach.kind = ATTACH_KIND.TRANSIT;
+    delete attach.orphan;
+    if (changed) result.moved++; else result.kept++;
+  }, state);
+
+  attachedContainerIds(state).forEach(cid => resequenceContainer(cid, state));
+  return result;
+}
+
+/** Réparation d'un orphelin : le trajet dont le tracé passe le plus près du point. */
+function nearestLegForItem(item, s) {
+  const state = s || appState;
+  let best = null;
+  getTransits(state).forEach(t => {
+    const ends = getTransitEnds(t, state);
+    if (!ends.from || !ends.to) return;
+    const distanceKm = distanceToSegmentKm(item, ends.from, ends.to);
+    if (!best || distanceKm < best.distanceKm) best = { transit: t, distanceKm: distanceKm };
+  });
+  return best;
+}
+
+/** Nom affichable, quel que soit le type d'item. */
+function itemName(item) {
+  if (!item) return '(sans nom)';
+  return item.name || item.title || '(sans nom)';
+}
+
+/* ==========================================================================
+   CONSTATS DE COHÉRENCE — recalculés depuis attach seul, avec action de réparation
+   ========================================================================== */
+const COHERENCE = { LEG_OFF_TRACK_KM: 60 };
+
+function scanCoherenceIssues(s) {
+  const state = s || appState;
+  const transits = getTransits(state);
+  const totalDays = getTotalDays(state);
+  const issues = { orphans: [], offTrack: [], outOfRange: [], free: 0 };
+
+  forEachItem((item, type) => {
+    const attach = item.attach;
+    if (!attach || !attach.ref) { issues.free++; return; }
+
+    const cid = String(attach.ref);
+    const day = dayFromCid(cid);
+    if (day !== null) {
+      if (day >= totalDays) {
+        issues.outOfRange.push({ itemType: type, id: item.id, name: itemName(item), cid: cid, day: day, totalDays: totalDays });
+      }
+      return;
+    }
+
+    const transit = transits.find(t => t.id === cid);
+    if (!transit) {
+      issues.orphans.push({ itemType: type, id: item.id, name: itemName(item), cid: cid });
+      return;
+    }
+
+    const ends = getTransitEnds(transit, state);
+    if (ends.from && ends.to) {
+      const distanceKm = distanceToSegmentKm(item, ends.from, ends.to);
+      if (distanceKm > COHERENCE.LEG_OFF_TRACK_KM) {
+        issues.offTrack.push({ itemType: type, id: item.id, name: itemName(item), cid: cid, distanceKm: distanceKm });
+      }
+    }
+  }, state);
+
+  return issues;
+}
+
+/* ==========================================================================
+   RETOUR UTILISATEUR — une écriture, un message, une porte de sortie
+   ========================================================================== */
+let appFeedbackTimer = null;
+
+function showAppFeedback(html) {
+  const bar = document.getElementById('appFeedbackBar');
+  const msg = document.getElementById('appFeedbackMessage');
+  if (!bar || !msg) return;
+  msg.innerHTML = html;
+  bar.classList.remove('hidden');
+  if (appFeedbackTimer) clearTimeout(appFeedbackTimer);
+  appFeedbackTimer = setTimeout(hideAppFeedback, 7000);
+}
+
+function hideAppFeedback() {
+  const bar = document.getElementById('appFeedbackBar');
+  if (bar) bar.classList.add('hidden');
+  if (appFeedbackTimer) { clearTimeout(appFeedbackTimer); appFeedbackTimer = null; }
+}
+
+/** Compte-rendu du remap de rattachements après mutation de la séquence des secteurs. */
+function reportLegRemap(res) {
+  if (!res) return;
+  if (res.orphans.length) {
+    showAppFeedback('<i class="fa-solid fa-triangle-exclamation mr-1 text-amber-500"></i>'
+      + res.orphans.length + ' étape(s) se retrouvent sur un trajet disparu : '
+      + 'réparation proposée dans l\'analyse de cohérence.');
+  } else if (res.moved) {
+    showAppFeedback('<i class="fa-solid fa-circle-check mr-1 text-emerald-600"></i>'
+      + res.moved + ' rattachement(s) ont suivi leur trajet (position de jambe) : rien n\'a été perdu.');
+  } else if (res.kept) {
+    showAppFeedback('<i class="fa-solid fa-circle-check mr-1 text-emerald-600"></i>'
+      + res.kept + ' étape(s) sont restées sur leur trajet.');
+  }
+}
+
+/** Rapport de migration consommé une seule fois, au démarrage. */
+function consumeMigrationReport() {
+  const report = LAST_MIGRATION.report;
+  LAST_MIGRATION.report = null;
+  return report;
 }
 
 function loadDemoData() {
   if (appState.zones.length > 0 && !confirm("Voulez-vous charger la démo ? Cela remplacera votre voyage actuel.")) {
     return;
   }
-  appState.name = "Voyage Provence Démo";
+  appState = normalizeState({
+    viewMode: appState.viewMode || 'designer',
+    activeTab: appState.activeTab || 'structure',
+    currentSelectedDay: 0,
+    name: "Voyage Provence Démo",
+    pivotDate: "2025-11-22",
+    departurePoint: { name: "Ollainville", lat: 48.591, lng: 2.217 },
+    arrivalPoint: { name: "Zone Manosque (Arrivée)", lat: 43.8333, lng: 5.7833 },
+    zones: [
+      { id: 'z_manosque', name: 'Zone Manosque', desc: 'Secteur Manosque et environs', color: '#6366f1' }
+    ],
+    hotels: [
+      { id: 'h_ibis_manosque', name: 'IBIS Manosque', zoneId: 'z_manosque', desc: '3 nuit(s)', nights: 3, lat: 43.8333, lng: 5.7833, radiusKm: 15, url: '' }
+    ],
+    customTransits: [],
+    spots: [
+      { id: 's_beaune', name: 'Beaune', parentId: '', desc: 'Étape posée sur le trajet aller', lat: 47.0260, lng: 4.8400,
+        attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 0 } },
+      { id: 's_senanque', name: 'Abbaye de Sénanque', parentId: '', desc: 'Sortie depuis l\'hébergement', lat: 43.9316, lng: 5.2741,
+        attach: { kind: 'day', ref: 'day:1', leg: null, seq: 0 } }
+    ],
+    bonsPlans: [
+      { id: 'bp_mouette', title: 'La mouette à vélo', category: 'Conseil pratique', lat: 47.0260, lng: 4.8400, desc: '',
+        attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 1 } },
+      { id: 'bp_rn7', title: 'Resto de la RN7', category: 'Restaurant', lat: 46.5667, lng: 4.9000, desc: '',
+        attach: { kind: 'day', ref: 'day:1', leg: null, seq: 1 } }
+    ]
+  });
   const tripNameInput = document.getElementById('tripNameInput');
   if (tripNameInput) tripNameInput.value = appState.name;
-  appState.departurePoint = { name: "Ollainville", lat: 48.591, lng: 2.217 };
-  appState.arrivalPoint = { name: "Zone Manosque (Arrivée)", lat: 43.8333, lng: 5.7833 };
-  appState.pivotDate = "2025-11-22";
-  appState.zones = [
-    { id: 'z_manosque', name: 'Zone Manosque', desc: 'Secteur Manosque et environs', color: '#6366f1' }
-  ];
-  appState.hotels = [
-    { id: 'h_ibis_manosque', name: 'IBIS Manosque', zoneId: 'z_manosque', desc: '3 nuit(s)', nights: 3, lat: 43.8333, lng: 5.7833, radiusKm: 15, url: '' }
-  ];
-  appState.spots = [
-    { id: 's_beaune', name: 'Beaune', target: 'transit_dep_first', parentId: '', desc: 'Etape spot en transit', lat: 47.0260, lng: 4.8400 }
-  ];
-  appState.transitSpotOrder = {
-    'transit_dep_first': ['s_beaune']
-  };
-  appState.bonsPlans = [
-    { id: 'bp_mouette', title: 'La mouette à vélo', category: 'Conseil pratique', target: 'transit_dep_first', lat: 47.0260, lng: 4.8400, desc: '' },
-    { id: 'bp_rn7', title: 'Resto de la RN7', category: 'Restaurant', target: 'transit_dep_first', lat: 46.5667, lng: 4.9000, desc: '' }
-  ];
-  appState.customTransits = [];
-  appState.dailyItineraries = {};
-  appState.dailyBonsPlans = {};
   shouldFitBoundsOnce = true;
   invalidateRouteCache();
   renderApp();
+  saveToLocalStorage();
 }
 
 function resetTrip() {
   if (!confirm("Voulez-vous vraiment effacer tout le voyage pour en planifier un nouveau ?")) return;
-  appState.name = "Mon Voyage";
+  appState = normalizeState({
+    viewMode: appState.viewMode || 'designer',
+    activeTab: appState.activeTab || 'structure',
+    currentSelectedDay: 0,
+    name: "Mon Voyage",
+    pivotDate: appState.pivotDate,
+    departurePoint: appState.departurePoint,
+    arrivalPoint: appState.arrivalPoint,
+    zones: [],
+    hotels: [],
+    spots: [],
+    bonsPlans: [],
+    customTransits: []
+  });
   const tripNameInput = document.getElementById('tripNameInput');
   if (tripNameInput) tripNameInput.value = appState.name;
-  appState.zones = []; appState.hotels = []; appState.spots = []; appState.bonsPlans = []; appState.customTransits = [];
-  appState.dailyItineraries = {}; appState.dailyBonsPlans = {}; appState.transitSpotOrder = {}; appState.currentSelectedDay = 0;
   shouldFitBoundsOnce = true;
   invalidateRouteCache();
   saveToLocalStorage();
@@ -240,7 +977,8 @@ function haversineDistanceKm(lat1, lon1, lat2, lon2) {
  * 2. Sinon, repli sur le point d'arrivée (toPoint) du transit menant à cette zone (ex: bus de nuit).
  * 3. Sinon, repli sur le point de départ (fromPoint) du transit quittant cette zone.
  */
-function getZoneAnchorPoint(zoneId) {
+function getZoneAnchorPoint(zoneId, state) {
+  const appState = state || currentAppState();
   const hotel = appState.hotels.find(h => h.zoneId === zoneId);
   if (hotel && hotel.lat !== undefined && hotel.lng !== undefined) {
     return { name: hotel.name, lat: hotel.lat, lng: hotel.lng };
@@ -273,7 +1011,9 @@ function getZoneAnchorPoint(zoneId) {
   const zoneTransitId = zoneIndex === 0 
     ? 'transit_dep_first' 
     : `transit_${appState.zones[zoneIndex - 1]?.id || ''}_${zoneId}`;
-  const zoneSpot = appState.spots?.find(s => s.target === zoneTransitId && s.lat !== undefined && s.lng !== undefined);
+  const zoneSpot = getContainerSequence(zoneTransitId, appState)
+    .map(row => row.item)
+    .find(it => it && Number.isFinite(it.lat) && Number.isFinite(it.lng));
   if (zoneSpot) {
     return { name: zoneSpot.name, lat: zoneSpot.lat, lng: zoneSpot.lng };
   }
@@ -647,7 +1387,11 @@ function getGeographicTimezoneOffset(longitude, month) {
  * pour chaque zone. Les transits de nuit qui ARRIVENT à une zone décalent le checkin.
  * Les transits de nuit qui PARTENT d'une zone décalent le checkout et le jour actuel.
  */
-function getZoneComputedDates() {
+/** Lecture explicite de l'état global (utilisable depuis les portées qui le masquent). */
+function currentAppState() { return appState; }
+
+function getZoneComputedDates(state) {
+  const appState = state || currentAppState();
   let currentDay = 0;
   let mapping = {};
   
@@ -716,8 +1460,9 @@ function getZoneComputedDates() {
   return mapping;
 }
 
-function getTotalDays() {
-  const computed = getZoneComputedDates();
+function getTotalDays(state) {
+  const appState = state || currentAppState();
+  const computed = getZoneComputedDates(appState);
   let maxDay = 0;
   appState.zones.forEach(z => {
     if (computed[z.id] && computed[z.id].checkoutDay > maxDay) maxDay = computed[z.id].checkoutDay;
@@ -725,8 +1470,20 @@ function getTotalDays() {
   return Math.max(1, maxDay + 1);
 }
 
-function getTransits() {
-  const computed = getZoneComputedDates();
+/** Secteur occupé le jour J+n (checkin inclus, checkout inclus comme en v2.4). */
+function getZoneForDay(day, state) {
+  const wanted = Number(day);
+  const computed = getZoneComputedDates(state);
+  const zones = (state || currentAppState()).zones || [];
+  return zones.find(z => {
+    const comp = computed[z.id];
+    return comp && wanted >= comp.checkinDay && wanted <= comp.checkoutDay;
+  }) || null;
+}
+
+function getTransits(state) {
+  const appState = state || currentAppState();
+  const computed = getZoneComputedDates(appState);
   const transits = [];
   if (appState.zones.length === 0) return transits;
 
@@ -755,9 +1512,11 @@ function getTransits() {
   }
 
   customTransitsList.forEach(ct => {
-    if (!transits.some(t => t.id === ct.id)) {
-      transits.push(ct);
-    }
+    if (!ct || !ct.id || transits.some(t => t.id === ct.id)) return;
+    const orphanLeg = Object.assign({}, ct);
+    // Un trajet doit porter UN jour : sans lui il ne peut être ni affiché ni organisé.
+    if (!Number.isFinite(Number(orphanLeg.day))) orphanLeg.day = null;
+    transits.push(orphanLeg);
   });
 
   const lastZone = appState.zones[appState.zones.length - 1];
@@ -769,6 +1528,13 @@ function getTransits() {
   const customArr = customTransitsList.find(ct => ct.id === arrTransitId);
   if (customArr) { arrTransitObj = { ...arrTransitObj, ...customArr }; }
   transits.push(arrTransitObj);
+
+  // v2.6 : chaque trajet expose sa position de jambe (rattachement transportable)
+  // et son libellé normalisé (« Trajet X → Y »), calculés une seule fois ici.
+  transits.forEach(t => {
+    t.leg = getLegPosition(t, appState);
+    t.label = transitLabel(t, appState);
+  });
 
   return transits;
 }
@@ -798,37 +1564,14 @@ function getDayContextDescription(curDay) {
   return `Secteur : ${currentZone.name}${hotelStr}`;
 }
 
-function calculateTransitDistances(transit) {
-  let originPoint = null;
-  let destPoint = null;
+function calculateTransitDistances(transit, state) {
+  const appState = state || currentAppState();
+  const ends = getTransitEnds(transit, appState);
+  let originPoint = ends.from;
+  let destPoint = ends.to;
 
-  if (transit.id === 'transit_dep_first') {
-    // Transit départ global → première zone
-    originPoint = transit.fromPoint || appState.departurePoint;
-    destPoint = transit.toPoint || (transit.toZone ? getZoneAnchorPoint(transit.toZone.id) : null);
-    // Si la première zone n'a pas d'anchor et pas de toPoint, on ne fallback PAS sur arrivalPoint
-    // qui est le point final du voyage (sémantiquement incorrect)
-  } else if (transit.id === 'transit_last_arr') {
-    // Transit dernière zone → arrivée globale
-    originPoint = transit.fromPoint || (transit.fromZone ? getZoneAnchorPoint(transit.fromZone.id) : null);
-    destPoint = transit.toPoint || appState.arrivalPoint;
-    // Idem : on ne fallback PAS sur departurePoint
-  } else {
-    // Transit inter-zone : origin = zone de départ, dest = zone d'arrivée
-    originPoint = transit.fromPoint || (transit.from ? getZoneAnchorPoint(transit.from.id) : null);
-    destPoint = transit.toPoint || (transit.to ? getZoneAnchorPoint(transit.to.id) : null);
-    // PLUS DE FALLBACK vers departurePoint/arrivalPoint : c'est un bug de contexte
-    // Si les zones n'ont pas d'anchor, le transit ne pourra pas être calculé (c'est voulu)
-  }
-
-  const rawTransitSpots = appState.spots.filter(s => s.target === transit.id);
-  if (!appState.transitSpotOrder) appState.transitSpotOrder = {};
-  let orderedIds = appState.transitSpotOrder[transit.id] || [];
-  rawTransitSpots.forEach(s => { if (!orderedIds.includes(s.id)) orderedIds.push(s.id); });
-  orderedIds = orderedIds.filter(id => rawTransitSpots.some(s => s.id === id));
-  appState.transitSpotOrder[transit.id] = orderedIds;
-
-  const transitSpots = orderedIds.map(id => rawTransitSpots.find(s => s.id === id)).filter(Boolean);
+  // Étapes du trajet : la séquence du conteneur, portée par attach seul (v2.6).
+  const transitSpots = getContainerSequence(transit.id, appState).map(row => row.item);
 
   let points = [];
   if (originPoint) points.push({ name: originPoint.name || "Départ / Hébergement", lat: originPoint.lat, lng: originPoint.lng });
@@ -842,15 +1585,25 @@ function calculateTransitDistances(transit) {
     segments.push({ fromName: points[i].name, toName: points[i+1].name, distanceKm: d });
     totalDist += d;
   }
-  return { originPoint, destPoint, transitSpots, segments, totalDist };
+  return {
+    transit: transit,
+    id: transit.id,
+    label: transitLabel(transit, appState),
+    day: Number.isFinite(Number(transit.day)) ? Number(transit.day) : null,
+    originPoint: originPoint,
+    destPoint: destPoint,
+    transitSpots: transitSpots,
+    segments: segments,
+    totalDist: totalDist
+  };
 }
 
-function calculateDayRoute(curDay) {
-  const daySpotIds = appState.dailyItineraries[curDay] || [];
-  const spots = daySpotIds.map(id => appState.spots.find(s => s.id === id)).filter(Boolean);
-  const computed = getZoneComputedDates();
+function calculateDayRoute(curDay, state) {
+  const appState = state || currentAppState();
+  const computed = getZoneComputedDates(appState);
+  const tour = getDayTour(curDay, appState);
   
-  const transits = getTransits().filter(t => t.day === curDay);
+  const transits = getTransits(appState).filter(t => Number(t.day) === Number(curDay));
   const isTransit = transits.length > 0;
   const isNightTransitDay = transits.some(t => t.isNightTransit);
 
@@ -860,32 +1613,26 @@ function calculateDayRoute(curDay) {
     return comp && comp.nights > 0 && curDay >= comp.checkinDay && curDay < (comp.checkinDay + comp.nights);
   });
 
-  const currentZone = appState.zones.find(z => {
-    const comp = computed[z.id];
-    return comp && curDay >= comp.checkinDay && curDay <= comp.checkoutDay;
-  });
+  const currentZone = getZoneForDay(curDay, appState);
 
   let originPoint = null;
   let destPoint = null;
-  let transitSpots = [];
 
   if (isTransit) {
-    const t = transits[0];
-    const tCalc = calculateTransitDistances(t);
+    const tCalc = calculateTransitDistances(transits[0], appState);
     originPoint = tCalc.originPoint;
     destPoint = tCalc.destPoint;
-    transitSpots = tCalc.transitSpots;
   } else if (activeHotel) {
     originPoint = activeHotel;
     destPoint = activeHotel;
   } else if (currentZone) {
-    const anchor = getZoneAnchorPoint(currentZone.id);
+    const anchor = getZoneAnchorPoint(currentZone.id, appState);
     if (anchor) {
       originPoint = anchor;
       destPoint = anchor;
     } else if (curDay === 0) {
       originPoint = appState.departurePoint;
-      destPoint = appState.zones.length > 0 ? getZoneAnchorPoint(appState.zones[0].id) : null;
+      destPoint = appState.zones.length > 0 ? getZoneAnchorPoint(appState.zones[0].id, appState) : null;
     } else {
       // Zone sans anchor : fallback prudent vers arrivalPoint (point final du voyage)
       // Ce fallback est le moindre mal — le résultat sera imprécis mais pas erroné
@@ -895,7 +1642,7 @@ function calculateDayRoute(curDay) {
     }
   } else if (curDay === 0) {
     originPoint = appState.departurePoint;
-    destPoint = appState.zones.length > 0 ? (getZoneAnchorPoint(appState.zones[0].id) || appState.arrivalPoint) : appState.arrivalPoint;
+    destPoint = appState.zones.length > 0 ? (getZoneAnchorPoint(appState.zones[0].id, appState) || appState.arrivalPoint) : appState.arrivalPoint;
   } else {
     originPoint = appState.arrivalPoint;
     destPoint = appState.arrivalPoint;
@@ -903,8 +1650,7 @@ function calculateDayRoute(curDay) {
 
   let fullCoords = [];
   if (originPoint) fullCoords.push([originPoint.lat, originPoint.lng]);
-  transitSpots.forEach(s => fullCoords.push([s.lat, s.lng]));
-  spots.forEach(s => fullCoords.push([s.lat, s.lng]));
+  tour.forEach(row => fullCoords.push([row.item.lat, row.item.lng]));
   if (destPoint) fullCoords.push([destPoint.lat, destPoint.lng]);
 
   let segmentsDistances = [];
@@ -914,7 +1660,7 @@ function calculateDayRoute(curDay) {
     segmentsDistances.push(d);
     totalDist += d;
   }
-  return { fullCoords, segmentsDistances, totalDist, originPoint, destPoint, spots, transits, transitSpots, activeHotel };
+  return { fullCoords, segmentsDistances, totalDist, originPoint, destPoint, tour, transits, activeHotel, currentZone };
 }
 
 function calculateZoneTotalDistance(zone) {
@@ -935,10 +1681,14 @@ function calculateTotalTripDistance() {
   return tripDist;
 }
 
-function cleanOrphanTransitsAndTargets() {
-  const validTransits = getTransits().map(t => t.id);
-  appState.spots.forEach(s => { if (s.target && !validTransits.includes(s.target)) s.target = ''; });
-  appState.bonsPlans.forEach(bp => { if (bp.target && !validTransits.includes(bp.target)) bp.target = ''; });
+/**
+ * Après une mutation de la séquence des secteurs, le rattachement est réécrit par
+ * position de jambe (v2.6) : il suit le trajet au lieu d'être effacé. Si la
+ * position a disparu, le lien devenu invalide est signalé pour réparation,
+ * jamais supprimé en silence (leçon de ARC-19).
+ */
+function cleanOrphanTransitsAndTargets(state) {
+  return remapAttachmentsByLegPosition(null, state);
 }
 
 function getOsrmProfile(mode) {

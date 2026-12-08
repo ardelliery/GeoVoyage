@@ -42,18 +42,20 @@ function renderMapMarkers() {
 
   appState.spots.forEach(s => {
     const isSub = !!s.parentId;
+    const onLeg = !!(s.attach && s.attach.kind === 'transit');
     const m = L.marker([s.lat, s.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker ${isSub ? 'bg-indigo-600' : (s.target ? 'bg-amber-600' : 'bg-emerald-500')} cursor-pointer" style="width:26px;height:26px;" onclick="centerMapOnCoords(${s.lat}, ${s.lng})"><i class="fa-solid ${isSub ? 'fa-turn-up rotate-90' : 'fa-location-dot'} text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
+      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker ${isSub ? 'bg-indigo-600' : (onLeg ? 'bg-amber-600' : 'bg-emerald-500')} cursor-pointer" style="width:26px;height:26px;" onclick="centerMapOnCoords(${s.lat}, ${s.lng})"><i class="fa-solid ${isSub ? 'fa-turn-up rotate-90' : (onLeg ? 'fa-van-shuttle' : 'fa-location-dot')} text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
     }).addTo(map);
-    m.bindPopup(`<b>Spot : ${s.name}</b> ${isSub ? '<br><span class="text-xs text-indigo-400">(Sous-spot)</span>' : ''}<br><span class="text-xs text-slate-500">${s.desc || ''}</span><br><button onclick="locateAndHighlightItem('spot', '${s.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
+    m.bindPopup(`<b>Spot : ${s.name}</b> ${isSub ? '<br><span class="text-xs text-indigo-400">(Sous-spot)</span>' : ''}<br><span class="text-[11px] text-slate-500">${attachLabel(s.attach)}</span><br><span class="text-xs text-slate-500">${s.desc || ''}</span><br><button onclick="locateAndHighlightItem('spot', '${s.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
     mapMarkers.push(m);
   });
 
   appState.bonsPlans.forEach(bp => {
+    const onLeg = !!(bp.attach && bp.attach.kind === 'transit');
     const m = L.marker([bp.lat, bp.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-amber-500 text-slate-950 cursor-pointer" style="width:26px;height:26px;" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})"><i class="fa-solid fa-lightbulb text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
+      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-amber-500 text-slate-950 cursor-pointer" style="width:26px;height:26px;${onLeg ? 'outline:2px solid #b45309;outline-offset:-2px;' : ''}" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})"><i class="fa-solid fa-lightbulb text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
     }).addTo(map);
-    m.bindPopup(`<b>Bon Plan : ${bp.title}</b> (${bp.category})<br><button onclick="locateAndHighlightItem('bonplan', '${bp.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
+    m.bindPopup(`<b>Bon Plan : ${bp.title}</b> (${bp.category})<br><span class="text-[11px] text-slate-500">${attachLabel(bp.attach)}</span><br><button onclick="locateAndHighlightItem('bonplan', '${bp.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
     mapMarkers.push(m);
   });
 

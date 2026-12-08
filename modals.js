@@ -43,49 +43,28 @@ function openSpotModal(spotId = null) {
 
   document.getElementById('spotParentId').value = '';
   document.getElementById('spotParentSearch').value = '';
-  document.getElementById('spotTargetType').value = '';
-  document.getElementById('spotTargetValue').value = '';
-  document.getElementById('spotTargetSearch').value = '';
 
+  let spotItem = null;
   if (spotId) {
-    const spot = appState.spots.find(s => s.id === spotId);
-    if (spot) {
+    spotItem = appState.spots.find(s => s.id === spotId) || null;
+    if (spotItem) {
       document.getElementById('spotModalTitle').innerText = 'Éditer le Spot';
-      document.getElementById('spotId').value = spot.id;
-      document.getElementById('spotName').value = spot.name;
-      document.getElementById('spotLat').value = spot.lat;
-      document.getElementById('spotLng').value = spot.lng;
-      document.getElementById('spotDesc').value = spot.desc || '';
-      document.getElementById('spotUrl').value = spot.url || '';
+      document.getElementById('spotId').value = spotItem.id;
+      document.getElementById('spotName').value = spotItem.name;
+      document.getElementById('spotLat').value = spotItem.lat;
+      document.getElementById('spotLng').value = spotItem.lng;
+      document.getElementById('spotDesc').value = spotItem.desc || '';
+      document.getElementById('spotUrl').value = spotItem.url || '';
 
-      if (spot.parentId) {
-        document.getElementById('spotParentId').value = spot.parentId;
-        const parent = appState.spots.find(p => p.id === spot.parentId);
+      if (spotItem.parentId) {
+        document.getElementById('spotParentId').value = spotItem.parentId;
+        const parent = appState.spots.find(p => p.id === spotItem.parentId);
         if (parent) document.getElementById('spotParentSearch').value = parent.name;
       }
 
-      if (spot.target) {
-        document.getElementById('spotTargetType').value = 'transit';
-        document.getElementById('spotTargetValue').value = spot.target;
-        const tObj = getTransits().find(t => t.id === spot.target);
-        if (tObj) document.getElementById('spotTargetSearch').value = `Transit: ${tObj.name}`;
-      } else {
-        let assignedDay = null;
-        Object.keys(appState.dailyItineraries).forEach(d => {
-          if (appState.dailyItineraries[d] && appState.dailyItineraries[d].includes(spot.id)) {
-            assignedDay = d;
-          }
-        });
-        if (assignedDay !== null) {
-          document.getElementById('spotTargetType').value = 'day';
-          document.getElementById('spotTargetValue').value = assignedDay;
-          document.getElementById('spotTargetSearch').value = `Jour J+${assignedDay} (${deltaToDateStr(assignedDay)})`;
-        }
-      }
-
-      if (spot.imageBase64) {
+      if (spotItem.imageBase64) {
         const imgThumb = document.getElementById('spotImgThumb');
-        if (imgThumb) imgThumb.src = spot.imageBase64;
+        if (imgThumb) imgThumb.src = spotItem.imageBase64;
         if (preview) preview.classList.remove('hidden');
       }
     }
@@ -94,6 +73,7 @@ function openSpotModal(spotId = null) {
     document.getElementById('spotId').value = '';
   }
 
+  renderModalAttachment(ITEM_TYPE.SPOT, spotItem);
   openModal('spotModal');
 }
 
@@ -119,8 +99,6 @@ function saveSpot(event) {
   const desc = document.getElementById('spotDesc').value.trim();
   const url = document.getElementById('spotUrl').value.trim();
   const parentId = document.getElementById('spotParentId').value || null;
-  const targetType = document.getElementById('spotTargetType').value;
-  const targetVal = document.getElementById('spotTargetValue').value;
 
   const preview = document.getElementById('spotPhotoPreview');
   const imgThumb = document.getElementById('spotImgThumb');
@@ -150,27 +128,13 @@ function saveSpot(event) {
       desc,
       url,
       parentId,
-      imageBase64
+      imageBase64,
+      attach: null
     };
     appState.spots.push(spotObj);
   }
 
-  spotObj.target = null;
-  Object.keys(appState.dailyItineraries).forEach(d => {
-    if (appState.dailyItineraries[d]) {
-      appState.dailyItineraries[d] = appState.dailyItineraries[d].filter(sId => sId !== spotObj.id);
-    }
-  });
-
-  if (targetType === 'transit') {
-    spotObj.target = targetVal;
-  } else if (targetType === 'day') {
-    const dayNum = parseInt(targetVal);
-    if (!appState.dailyItineraries[dayNum]) appState.dailyItineraries[dayNum] = [];
-    if (!appState.dailyItineraries[dayNum].includes(spotObj.id)) {
-      appState.dailyItineraries[dayNum].push(spotObj.id);
-    }
-  }
+  spotObj.attach = spotObj.attach || null;
 
   if (typeof invalidateRouteCache === 'function') {
     invalidateRouteCache();
@@ -183,17 +147,17 @@ function saveSpot(event) {
 
 function deleteSpot(spotId) {
   if (confirm('Voulez-vous vraiment supprimer ce spot ?')) {
+    const removed = appState.spots.find(s => s.id === spotId);
+    const removedCids = (removed && removed.attach) ? [String(removed.attach.ref)] : [];
     appState.spots = appState.spots.filter(s => s.id !== spotId);
 
     appState.spots.forEach(s => {
       if (s.parentId === spotId) s.parentId = null;
     });
 
-    Object.keys(appState.dailyItineraries).forEach(d => {
-      if (appState.dailyItineraries[d]) {
-        appState.dailyItineraries[d] = appState.dailyItineraries[d].filter(id => id !== spotId);
-      }
-    });
+    // Le rattachement vivait sur le point supprimé : aucune table à nettoyer,
+    // il suffit de re-numéroter les tournées qui l'accueillaient.
+    if (removedCids.length) removedCids.forEach(cid => resequenceContainer(cid));
 
     if (typeof invalidateRouteCache === 'function') {
       invalidateRouteCache();
@@ -205,51 +169,14 @@ function deleteSpot(spotId) {
 }
 
 function universalAssignSpot(spotId, targetValue) {
-  const spot = appState.spots.find(s => s.id === spotId);
-  if (!spot) return;
-
-  spot.target = null;
-  Object.keys(appState.dailyItineraries).forEach(d => {
-    if (appState.dailyItineraries[d]) {
-      appState.dailyItineraries[d] = appState.dailyItineraries[d].filter(id => id !== spotId);
-    }
-  });
-
-  if (targetValue.startsWith('transit:')) {
-    spot.target = targetValue.replace('transit:', '');
-  } else if (targetValue.startsWith('day:')) {
-    const day = parseInt(targetValue.replace('day:', ''));
-    if (!appState.dailyItineraries[day]) appState.dailyItineraries[day] = [];
-    if (!appState.dailyItineraries[day].includes(spotId)) {
-      appState.dailyItineraries[day].push(spotId);
-    }
-  }
-
-  if (typeof invalidateRouteCache === 'function') {
-    invalidateRouteCache();
-  }
-
-  renderApp();
-  saveToLocalStorage();
+  const value = String(targetValue || '');
+  const cid = !value ? null : (value.indexOf('transit:') === 0 ? value.slice(8) : value);
+  applyAttachment(ITEM_TYPE.SPOT, spotId, cid);
 }
 
+
 function unassignSpot(spotId) {
-  const spot = appState.spots.find(s => s.id === spotId);
-  if (spot) {
-    spot.target = null;
-    Object.keys(appState.dailyItineraries).forEach(d => {
-      if (appState.dailyItineraries[d]) {
-        appState.dailyItineraries[d] = appState.dailyItineraries[d].filter(id => id !== spotId);
-      }
-    });
-
-    if (typeof invalidateRouteCache === 'function') {
-      invalidateRouteCache();
-    }
-
-    renderApp();
-    saveToLocalStorage();
-  }
+  attachDetach(ITEM_TYPE.SPOT, spotId);
 }
 
 function removeSpotImage() {
@@ -474,6 +401,11 @@ function saveZone(event) {
   const desc = document.getElementById('zoneDesc').value.trim();
   const color = document.getElementById('zoneColor').value;
 
+  // v2.6 : changer la séquence des secteurs change l'identité des trajets. On
+  // mémorise la position de chaque jambe AVANT la mutation pour y re-rattacher
+  // ensuite : le rattachement suit le trajet au lieu d'être effacé (ARC-19).
+  const legPositions = legPositionsSnapshot();
+
   if (id) {
     const zone = appState.zones.find(z => z.id === id);
     if (zone) {
@@ -491,23 +423,11 @@ function saveZone(event) {
     appState.zones.push(newZone);
   }
 
-  // Before recalculating transits, save previous transit_last_arr zone target
-  const prevLastTransit = getTransits().find(t => t.id === 'transit_last_arr');
-  const prevLastZoneId = prevLastTransit ? (prevLastTransit.fromZone?.id || prevLastTransit.toZone?.id) : null;
-
   if (typeof invalidateRouteCache === 'function') {
     invalidateRouteCache();
   }
 
-  cleanOrphanTransitsAndTargets();
-
-  // If transit_last_arr now points to a different zone, clear targets of spots/bons plans that pointed to it
-  const newLastTransit = getTransits().find(t => t.id === 'transit_last_arr');
-  const newLastZoneId = newLastTransit ? (newLastTransit.fromZone?.id || newLastTransit.toZone?.id) : null;
-  if (prevLastZoneId !== newLastZoneId) {
-    appState.spots.forEach(s => { if (s.target === 'transit_last_arr') s.target = ''; });
-    appState.bonsPlans.forEach(bp => { if (bp.target === 'transit_last_arr') bp.target = ''; });
-  }
+  reportLegRemap(remapAttachmentsByLegPosition(legPositions));
 
   closeModal('zoneModal');
   renderApp();
@@ -516,9 +436,10 @@ function saveZone(event) {
 
 function deleteZone(zoneId) {
   if (confirm('Voulez-vous supprimer cette zone ainsi que ses hébergements rattachés ?')) {
+    const legPositions = legPositionsSnapshot();
     appState.zones = appState.zones.filter(z => z.id !== zoneId);
     appState.hotels = appState.hotels.filter(h => h.zoneId !== zoneId);
-    cleanOrphanTransitsAndTargets();
+    reportLegRemap(remapAttachmentsByLegPosition(legPositions));
 
     if (typeof invalidateRouteCache === 'function') {
       invalidateRouteCache();
@@ -537,10 +458,6 @@ function openBonPlanModal(bpId = null) {
   const form = document.getElementById('bonPlanForm');
   if (form) form.reset();
 
-  document.getElementById('bpTargetType').value = '';
-  document.getElementById('bpTargetValue').value = '';
-  document.getElementById('bpTargetSearch').value = '';
-
   if (bpId) {
     const bp = appState.bonsPlans.find(b => b.id === bpId);
     if (bp) {
@@ -553,30 +470,13 @@ function openBonPlanModal(bpId = null) {
       document.getElementById('bonPlanDesc').value = bp.desc || '';
       document.getElementById('bonPlanUrl').value = bp.url || '';
 
-      if (bp.target) {
-        document.getElementById('bpTargetType').value = 'transit';
-        document.getElementById('bpTargetValue').value = bp.target;
-        const tObj = getTransits().find(t => t.id === bp.target);
-        if (tObj) document.getElementById('bpTargetSearch').value = `Transit: ${tObj.name}`;
-      } else {
-        let assignedDay = null;
-        Object.keys(appState.dailyBonsPlans).forEach(d => {
-          if (appState.dailyBonsPlans[d] && appState.dailyBonsPlans[d].includes(bp.id)) {
-            assignedDay = d;
-          }
-        });
-        if (assignedDay !== null) {
-          document.getElementById('bpTargetType').value = 'day';
-          document.getElementById('bpTargetValue').value = assignedDay;
-          document.getElementById('bpTargetSearch').value = `Jour J+${assignedDay} (${deltaToDateStr(assignedDay)})`;
-        }
-      }
     }
   } else {
     document.getElementById('bonPlanModalTitle').innerText = 'Ajouter un Bon Plan';
     document.getElementById('bonPlanId').value = '';
   }
 
+  renderModalAttachment(ITEM_TYPE.BONPLAN, bpId ? (appState.bonsPlans.find(b => b.id === bpId) || null) : null);
   openModal('bonPlanModal');
 }
 
@@ -593,8 +493,6 @@ function saveBonPlan(event) {
   const category = document.getElementById('bonPlanCategory').value;
   const desc = document.getElementById('bonPlanDesc').value.trim();
   const url = document.getElementById('bonPlanUrl').value.trim();
-  const targetType = document.getElementById('bpTargetType').value;
-  const targetVal = document.getElementById('bpTargetValue').value;
 
   let bpObj;
   if (id) {
@@ -615,27 +513,13 @@ function saveBonPlan(event) {
       lng,
       category,
       desc,
-      url
+      url,
+      attach: null
     };
     appState.bonsPlans.push(bpObj);
   }
 
-  bpObj.target = null;
-  Object.keys(appState.dailyBonsPlans).forEach(d => {
-    if (appState.dailyBonsPlans[d]) {
-      appState.dailyBonsPlans[d] = appState.dailyBonsPlans[d].filter(bId => bId !== bpObj.id);
-    }
-  });
-
-  if (targetType === 'transit') {
-    bpObj.target = targetVal;
-  } else if (targetType === 'day') {
-    const dayNum = parseInt(targetVal);
-    if (!appState.dailyBonsPlans[dayNum]) appState.dailyBonsPlans[dayNum] = [];
-    if (!appState.dailyBonsPlans[dayNum].includes(bpObj.id)) {
-      appState.dailyBonsPlans[dayNum].push(bpObj.id);
-    }
-  }
+  bpObj.attach = bpObj.attach || null;
 
   if (typeof invalidateRouteCache === 'function') {
     invalidateRouteCache();
@@ -648,12 +532,10 @@ function saveBonPlan(event) {
 
 function deleteBonPlan(bpId) {
   if (confirm('Voulez-vous vraiment supprimer ce bon plan ?')) {
+    const removedBp = appState.bonsPlans.find(b => b.id === bpId);
+    const removedBpCids = (removedBp && removedBp.attach) ? [String(removedBp.attach.ref)] : [];
     appState.bonsPlans = appState.bonsPlans.filter(b => b.id !== bpId);
-    Object.keys(appState.dailyBonsPlans).forEach(d => {
-      if (appState.dailyBonsPlans[d]) {
-        appState.dailyBonsPlans[d] = appState.dailyBonsPlans[d].filter(id => id !== bpId);
-      }
-    });
+    removedBpCids.forEach(cid => resequenceContainer(cid));
 
     if (typeof invalidateRouteCache === 'function') {
       invalidateRouteCache();
@@ -664,52 +546,15 @@ function deleteBonPlan(bpId) {
   }
 }
 
+/** Banque des bons plans : meme ecriture unique que pour les points. */
 function universalAssignBonPlan(bpId, targetValue) {
-  const bp = appState.bonsPlans.find(b => b.id === bpId);
-  if (!bp) return;
-
-  bp.target = null;
-  Object.keys(appState.dailyBonsPlans).forEach(d => {
-    if (appState.dailyBonsPlans[d]) {
-      appState.dailyBonsPlans[d] = appState.dailyBonsPlans[d].filter(id => id !== bpId);
-    }
-  });
-
-  if (targetValue.startsWith('transit:')) {
-    bp.target = targetValue.replace('transit:', '');
-  } else if (targetValue.startsWith('day:')) {
-    const day = parseInt(targetValue.replace('day:', ''));
-    if (!appState.dailyBonsPlans[day]) appState.dailyBonsPlans[day] = [];
-    if (!appState.dailyBonsPlans[day].includes(bpId)) {
-      appState.dailyBonsPlans[day].push(bpId);
-    }
-  }
-
-  if (typeof invalidateRouteCache === 'function') {
-    invalidateRouteCache();
-  }
-
-  renderApp();
-  saveToLocalStorage();
+  const value = String(targetValue || '');
+  const cid = !value ? null : (value.indexOf('transit:') === 0 ? value.slice(8) : value);
+  applyAttachment(ITEM_TYPE.BONPLAN, bpId, cid);
 }
 
 function unassignBonPlan(bpId) {
-  const bp = appState.bonsPlans.find(b => b.id === bpId);
-  if (bp) {
-    bp.target = null;
-    Object.keys(appState.dailyBonsPlans).forEach(d => {
-      if (appState.dailyBonsPlans[d]) {
-        appState.dailyBonsPlans[d] = appState.dailyBonsPlans[d].filter(id => id !== bpId);
-      }
-    });
-
-    if (typeof invalidateRouteCache === 'function') {
-      invalidateRouteCache();
-    }
-
-    renderApp();
-    saveToLocalStorage();
-  }
+  attachDetach(ITEM_TYPE.BONPLAN, bpId);
 }
 
 // ==========================================
@@ -864,13 +709,9 @@ function runClusteringAlgorithm() {
   const radiusKm = parseFloat(document.getElementById('clusterRadiusInput').value) || 25;
   const minSpots = parseInt(document.getElementById('clusterMinSpotsInput').value) || 2;
 
-  const unassignedSpots = appState.spots.filter(s => {
-    let assigned = false;
-    Object.keys(appState.dailyItineraries).forEach(d => {
-      if (appState.dailyItineraries[d] && appState.dailyItineraries[d].includes(s.id)) assigned = true;
-    });
-    return !s.target && !assigned;
-  });
+  // Un spot entre dans un cluster tant qu'il n'a AUCUN rattachement : en v2.6 la
+  // relation unique est portée par spot.attach (plus de table journalière à sonder).
+  const unassignedSpots = appState.spots.filter(s => !isItemAttached(s));
 
   if (unassignedSpots.length === 0) {
     alert('Tous les spots sont déjà rattachés à un transit ou à une journée.');
@@ -1022,6 +863,10 @@ function selectSpotParent(id, name) {
 }
 
 function filterSpotTargetOptions() {
+  // v2.6 : l'ancien peigne est remplacé par le sélecteur unique de rattachement.
+  openAttachPicker(null, ITEM_TYPE.SPOT, document.getElementById('spotId').value || null);
+}
+function _v24PeigneSpotSansAppel() {
   const query = document.getElementById('spotTargetSearch').value.toLowerCase();
   const dropdown = document.getElementById('spotTargetDropdown');
   const validTransits = getTransits();
@@ -1069,6 +914,10 @@ function selectSpotTarget(type, val, label) {
 }
 
 function filterBpTargetOptions() {
+  // v2.6 : l'ancien peigne est remplacé par le sélecteur unique de rattachement.
+  openAttachPicker(null, ITEM_TYPE.BONPLAN, document.getElementById('bonPlanId').value || null);
+}
+function _v24PeigneBpSansAppel() {
   const query = document.getElementById('bpTargetSearch').value.toLowerCase();
   const dropdown = document.getElementById('bpTargetDropdown');
   const validTransits = getTransits();
@@ -1409,6 +1258,291 @@ function applyEndpointAddress(name, lat, lng) {
 }
 
 // ==========================================
+// 7bis. SÉLECTEUR DE RATTACHEMENT UNIQUE (v2.6) — 2 entrées, 1 modale, 1 écriture
+// ==========================================
+
+function escAttachHtml(text) {
+  return String(text == null ? '' : text).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+/** Le modal Point ne fait QUE LIRE le rattachement : seul le sélecteur l'écrit. */
+function renderModalAttachment(itemType, item) {
+  const prefix = itemType === ITEM_TYPE.BONPLAN ? 'bpAttach' : 'spotAttach';
+  const label = document.getElementById(prefix + 'Label');
+  const button = document.getElementById(prefix + 'Button');
+  if (!label) return;
+  if (!item) {
+    label.innerText = 'Nouveau point — à rattacher depuis une tournée ou depuis la banque';
+    if (button) button.classList.add('hidden');
+    return;
+  }
+  label.innerText = attachLabel(item.attach);
+  if (button) {
+    button.classList.remove('hidden');
+    button.onclick = () => openAttachPicker(cidOfItem(item), itemType, item.id);
+  }
+}
+
+const attachPicker = { cid: null, itemType: null, itemId: null };
+
+/**
+ * @param {string|null} cid      conteneur visé (mode ajout) — null en mode déplacement
+ * @param {string|null} itemType 'spot' | 'bonplan' (mode déplacement)
+ * @param {string|null} itemId   item à rattacher (mode déplacement)
+ */
+function openAttachPicker(cid, itemType, itemId) {
+  attachPicker.cid = cid || null;
+  attachPicker.itemType = itemType || null;
+  attachPicker.itemId = itemId || null;
+
+  const search = document.getElementById('attachPickerSearch');
+  if (search) search.value = '';
+  const title = document.getElementById('attachPickerTitle');
+  const subtitle = document.getElementById('attachPickerSubtitle');
+
+  if (itemId) {
+    const item = findItem(itemType, itemId);
+    const from = cidOfItem(item);
+    if (title) title.innerText = 'Rattacher « ' + itemName(item) + ' »';
+    if (subtitle) subtitle.innerHTML = 'Une seule relation à la fois : le point quitte <strong>'
+      + escAttachHtml(from ? getContainerLabel(from) : 'aucun conteneur')
+      + '</strong>. Le bouton ⇄ de la tournée fait l’aller-retour sans ouvrir cette fenêtre.';
+  } else {
+    const day = dayFromCid(cid);
+    if (title) {
+      title.innerText = day === null
+        ? 'Ajouter une étape à « ' + getContainerLabel(cid) + ' »'
+        : 'Ajouter un point à la ' + getContainerLabel(cid);
+    }
+    if (subtitle) {
+      subtitle.innerHTML = 'Tri par <strong>' + (day === null ? 'distance au tracé' : 'distance au départ du jour')
+        + '</strong> · 1 clic = attacher en fin de tournée · sans changer d’onglet.';
+    }
+  }
+
+  renderAttachPicker();
+  openModal('attachPickerModal');
+}
+
+function closeAttachPicker() { closeModal('attachPickerModal'); }
+function attachPickerFilter() { renderAttachPicker(); }
+
+/** Point de départ du conteneur : extrémité du trajet, ou départ de la tournée du jour. */
+function attachOriginOf(cid) {
+  const day = dayFromCid(cid);
+  if (day !== null) {
+    const route = calculateDayRoute(day);
+    if (route.originPoint) return route.originPoint;
+    const zone = getZoneForDay(day);
+    return (zone ? getZoneAnchorPoint(zone.id) : null) || appState.departurePoint;
+  }
+  const ends = getTransitEnds(getTransits().find(t => t.id === String(cid)));
+  return ends.from || appState.departurePoint;
+}
+
+function attachPickerRow(o) {
+  return `<button onclick="${o.fn}" class="w-full text-left p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:border-indigo-400 dark:hover:border-indigo-600 flex items-center gap-2.5">
+    <span class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs ${o.cls}"><i class="fa-solid ${o.ico}"></i></span>
+    <span class="min-w-0 flex-1"><span class="block truncate text-xs font-semibold">${o.title}</span><span class="block text-[11px] text-slate-500 dark:text-slate-400">${o.sub}</span></span>
+    ${o.badge ? `<span class="text-[10px] px-1.5 py-0.5 rounded ${o.badgeCls} font-semibold flex-shrink-0">${o.badge}</span>` : '<i class="fa-solid fa-plus text-slate-400 text-xs"></i>'}
+  </button>`;
+}
+
+/* SUPPRIME : ancienne version de renderAttachPicker, double emploi avec la
+   version complete qui suit (groupes, libelle de jour sans date invalide). */
+
+/** Les deux modes du sélecteur : ajouter un point à un conteneur, ou déplacer un point. */
+function renderAttachPicker() {
+  const body = document.getElementById('attachPickerList');
+  if (!body) return;
+  const search = document.getElementById('attachPickerSearch');
+  const q = (search ? search.value : '').trim().toLowerCase();
+  const hit = txt => !q || String(txt).toLowerCase().includes(q);
+  const rows = [];
+  const groupTitle = t => '<p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-2 mb-1">' + t + '</p>';
+
+  if (attachPicker.itemId) {
+    const item = findItem(attachPicker.itemType, attachPicker.itemId);
+    const current = cidOfItem(item);
+
+    if (hit('libre aucun rattachement banque')) {
+      rows.push(attachPickerRow({
+        fn: "attachPickerPick('')", ico: 'fa-circle-dotted',
+        cls: 'bg-slate-100 dark:bg-slate-800 text-slate-500',
+        title: 'Aucun rattachement — rester dans la banque',
+        sub: 'Le point ne sera compté dans aucune tournée'
+      }));
+    }
+
+    const legs = getTransits().filter(t => hit((t.label || '') + ' ' + (t.name || '') + ' trajet'));
+    if (legs.length) {
+      rows.push(groupTitle('Trajets'));
+      legs.forEach(t => rows.push(attachPickerRow({
+        fn: `attachPickerPick('${t.id}')`, ico: 'fa-van-shuttle',
+        cls: 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
+        title: escAttachHtml(t.label || t.name),
+        sub: 'Jour J+' + (t.day === null || t.day === undefined ? '?' : t.day)
+          + (Number.isFinite(Number(t.day)) ? ' · ' + deltaToDateStr(t.day) : '')
+          + (t.isNightTransit ? ' · nuit à bord' : ''),
+        badge: current === t.id ? 'actuel' : '',
+        badgeCls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+      })));
+    }
+
+    const dayRows = [];
+    for (let d = 0; d < getTotalDays(); d++) {
+      const zone = getZoneForDay(d);
+      if (hit('jour ' + (d + 1) + ' ' + deltaToDateStr(d) + ' ' + (zone ? zone.name : 'hors secteur'))) dayRows.push({ d, zone });
+    }
+    if (dayRows.length) {
+      rows.push(groupTitle('Journées'));
+      dayRows.forEach(entry => rows.push(attachPickerRow({
+        fn: `attachPickerPick('${dayCid(entry.d)}')`, ico: 'fa-calendar-day',
+        cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+        title: 'Journée du ' + escAttachHtml(deltaToDateStr(entry.d)) + ' (J+' + entry.d + ')',
+        sub: escAttachHtml(entry.zone ? entry.zone.name : 'Hors secteur'),
+        badge: current === dayCid(entry.d) ? 'actuel' : '',
+        badgeCls: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+      })));
+    }
+    if (!rows.length) rows.push('<p class="p-3 text-xs text-slate-500">Aucun conteneur disponible.</p>');
+    body.innerHTML = rows.join('');
+    return;
+  }
+
+  const cid = attachPicker.cid;
+  const isLeg = dayFromCid(cid) === null;
+  const ends = isLeg ? getTransitEnds(getTransits().find(t => t.id === String(cid))) : null;
+  const origin = attachOriginOf(cid);
+
+  const candidates = [];
+  forEachItem((item, type) => {
+    if (!hit(itemName(item))) return;
+    const distanceKm = (isLeg && ends.from && ends.to)
+      ? distanceToSegmentKm(item, ends.from, ends.to)
+      : haversineDistanceKm(origin.lat, origin.lng, item.lat, item.lng);
+    candidates.push({ item, type, distanceKm });
+  });
+  candidates.sort((a, b) => a.distanceKm - b.distanceKm);
+
+  const here = candidates.filter(c => cidOfItem(c.item) === cid);
+  const near = candidates.filter(c => cidOfItem(c.item) !== cid && c.distanceKm <= COHERENCE.LEG_OFF_TRACK_KM);
+  const elsewhere = candidates.filter(c => cidOfItem(c.item) !== cid && c.distanceKm > COHERENCE.LEG_OFF_TRACK_KM);
+
+  const group = (title, list) => {
+    if (!list.length) return;
+    rows.push(groupTitle(title + ' (' + list.length + ')'));
+    list.forEach(c => rows.push(attachPickerRow({
+      fn: `attachPickerPick('${c.type}|${c.item.id}', 1)`,
+      ico: c.type === ITEM_TYPE.BONPLAN ? 'fa-lightbulb' : 'fa-location-dot',
+      cls: c.type === ITEM_TYPE.BONPLAN
+        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+        : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+      title: escAttachHtml(itemName(c.item)),
+      sub: c.distanceKm.toFixed(1) + ' km ' + (isLeg ? 'du tracé' : 'du départ') + ' · '
+        + Number(c.item.lat).toFixed(3) + ', ' + Number(c.item.lng).toFixed(3),
+      badge: isItemAttached(c.item)
+        ? 'déjà ' + (c.item.attach.kind === 'transit' ? 'sur un trajet' : 'dans une journée') : '',
+      badgeCls: 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200'
+    })));
+  };
+
+  group(isLeg ? 'Sur le trajet' : 'Dans cette tournée', here);
+  group('À moins de ' + COHERENCE.LEG_OFF_TRACK_KM + ' km', near);
+  group('Ailleurs dans le voyage', elsewhere);
+  if (!rows.length) rows.push('<p class="p-3 text-xs text-slate-500">Aucun point ne correspond à cette recherche.</p>');
+  body.innerHTML = rows.join('');
+}
+
+function attachPickerPick(value, asAdd) {
+  if (asAdd) {
+    const parts = String(value).split('|');
+    applyAttachment(parts[0], parts[1], attachPicker.cid, 'ajouté à la tournée depuis le panneau du jour');
+  } else {
+    applyAttachment(attachPicker.itemType, attachPicker.itemId, value || null,
+      'rattachement déplacé en un geste, sans changer d’onglet');
+  }
+  closeAttachPicker();
+}
+
+/** Écrit le rattachement, amène l'utilisateur sur le conteneur, le lui dit. */
+function applyAttachment(itemType, itemId, cid, note) {
+  const res = setAttachment(itemType, itemId, cid);
+  const item = findItem(itemType, itemId);
+  if (!res.ok) {
+    showAppFeedback('<i class="fa-solid fa-triangle-exclamation mr-1 text-amber-500"></i>' + escAttachHtml(res.message));
+    return res;
+  }
+
+  const day = dayFromCid(res.cid);
+  if (day !== null) appState.currentSelectedDay = day;
+  else {
+    const leg = getTransits().find(t => t.id === res.cid);
+    if (leg && Number.isFinite(Number(leg.day))) appState.currentSelectedDay = Number(leg.day);
+  }
+
+  showAppFeedback('<i class="fa-solid fa-circle-check mr-1 text-emerald-600"></i><strong>' + escAttachHtml(itemName(item))
+    + '</strong> ' + (res.cid
+      ? 'rattaché à <strong>' + escAttachHtml(getContainerLabel(res.cid)) + '</strong>'
+      : 'rendu <strong>libre</strong> — il reste dans la banque')
+    + (note ? ' <span class="opacity-70">— ' + escAttachHtml(note) + '</span>' : ''));
+
+  invalidateRouteCache();
+  renderApp();
+  saveToLocalStorage();
+  return res;
+}
+
+/** ✕ Retirer de la tournée : le point n'est jamais supprimé du voyage. */
+function attachDetach(itemType, itemId) {
+  const item = findItem(itemType, itemId);
+  removeAttachment(itemType, itemId);
+  showAppFeedback('<i class="fa-solid fa-link-slash mr-1 text-amber-600"></i><strong>' + escAttachHtml(itemName(item))
+    + '</strong> quitte la tournée mais <strong>reste dans la banque</strong> : rien n’est supprimé du voyage.');
+  invalidateRouteCache();
+  renderApp();
+  saveToLocalStorage();
+}
+
+/** ⇄ Basculer entre le trajet du jour et la tournée de la journée. */
+function attachToggle(itemType, itemId) {
+  const res = toggleAttachmentContainer(itemType, itemId);
+  if (!res.ok) {
+    showAppFeedback('<i class="fa-solid fa-circle-info mr-1"></i>' + escAttachHtml(res.message));
+    return;
+  }
+  applyAttachment(itemType, itemId, res.cid, 'bascule ⇄ depuis la tournée');
+}
+
+/** ↑ ↓ Réordonner dans le seul conteneur du point. */
+function attachMove(itemType, itemId, direction) {
+  const res = moveAttachment(itemType, itemId, direction);
+  if (!res.ok) {
+    showAppFeedback('<i class="fa-solid fa-circle-info mr-1"></i>' + escAttachHtml(res.message));
+    return;
+  }
+  invalidateRouteCache();
+  renderApp();
+  saveToLocalStorage();
+}
+
+/** Réparation proposée par la cohérence : rattachement au trajet le plus proche. */
+function attachRepairNearest(itemType, itemId) {
+  const item = findItem(itemType, itemId);
+  const best = nearestLegForItem(item);
+  if (!best) {
+    showAppFeedback('Aucun trajet sur lequel réparer « ' + escAttachHtml(itemName(item)) + ' ».');
+    return;
+  }
+  applyAttachment(itemType, itemId, best.transit.id,
+    'réparé automatiquement : ' + best.distanceKm.toFixed(1) + ' km du tracé');
+}
+
+// __PICKER_LIST__
+
+// ==========================================
 // 8. IMPORT / EXPORT ZIP ET IMAGES EXIF
 // ==========================================
 
@@ -1517,66 +1651,198 @@ async function exportZIP() {
   }
 }
 
+/* ==========================================================================
+   IMPORT .pvi — une étape = une cause = un message.
+   Le lecteur distingue les contenant (ZIP historique, JSON plat que le champ
+   fichier accepte déjà) et les contenus (schéma reconnu, ancien, plus récent).
+   Rien n'est engagé avant qu'un rendu n'ait validé le paquet : un échec ne
+   détruit plus le voyage affiché et n'est plus résumé à « lecture impossible ».
+   ========================================================================== */
+
+/** Causes d'échec d'import, traduites une par une à l'écran. */
+const PVI_IMPORT_CAUSES = {
+  read: 'le fichier est illisible (archive tronquée ou corrompue)',
+  parse: 'son contenu n\'est pas du JSON exploitable',
+  structure: 'aucun document de voyage n\'a été trouvé dans ce fichier',
+  'too-recent': 'il a été écrit par une version plus récente que celle-ci',
+  migrate: 'sa conversion vers le schéma actuel a échoué',
+  render: 'il est importé mais ne s\'affiche pas'
+};
+
+function pviImportError(step, cause) {
+  const err = new Error('[import .pvi] ' + step + ((cause && cause.message) ? ': ' + cause.message : ''));
+  err.importStep = step;
+  err.importCause = cause || null;
+  return err;
+}
+
+/** Noms d'entrée déjà produits par l'application, par ordre de préférence. */
+const PVI_ENTRY_CANDIDATES = ['voyage.json', 'data.json', 'state.json'];
+
+/**
+ * Extrait le document d'un paquet, quel que soit son contenant.
+ * @returns {Promise<{state: Object, zip: Object|null}>} `zip` null si JSON plat.
+ */
+async function readPviPayload(file) {
+  let buffer;
+  try {
+    buffer = await file.arrayBuffer();
+  } catch (e) { throw pviImportError('read', e); }
+
+  const head = new Uint8Array(buffer.byteLength >= 4 ? buffer.slice(0, 4) : 4);
+  const isZip = head.length === 4 && head[0] === 0x50 && head[1] === 0x4B
+    && head[2] === 0x03 && head[3] === 0x04;
+
+  if (!isZip) {
+    try {
+      return { state: JSON.parse(new TextDecoder('utf-8').decode(buffer)), zip: null };
+    } catch (e) { throw pviImportError('parse', e); }
+  }
+
+  let zip;
+  try {
+    zip = await JSZip.loadAsync(buffer);
+  } catch (e) { throw pviImportError('read', e); }
+
+  let entry = null;
+  for (const name of PVI_ENTRY_CANDIDATES) {
+    entry = zip.file(name);
+    if (entry) break;
+  }
+  if (!entry) {
+    // Paquet d'une autre venue : un unique .json à la racine, sans deviner au-delà.
+    const roots = Object.keys(zip.files)
+      .filter(n => !zip.files[n].dir && /\.json$/i.test(n) && n.indexOf('/') === -1);
+    if (roots.length === 1) entry = zip.file(roots[0]);
+  }
+  if (!entry) throw pviImportError('structure');
+
+  try {
+    return { state: JSON.parse(await entry.async('string')), zip: zip };
+  } catch (e) { throw pviImportError('parse', e); }
+}
+
+/** Version de schéma déclarée : absente des paquets historiques, donc tenue pour 1. */
+function importedSchemaVersion(raw) {
+  const n = Number(raw && raw.schemaVersion);
+  return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 1;
+}
+
+/**
+ * Paquet brut -> état v2.6 + rapport. Un paquet plus récent est refusé : le
+ * normaliser vers le bas amputerait silencieusement le voyage d'autrui.
+ */
+function prepareImportedState(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw pviImportError('structure');
+  if (!Array.isArray(raw.zones) && !Array.isArray(raw.spots)) throw pviImportError('structure');
+
+  const from = importedSchemaVersion(raw);
+  if (from > STATE_SCHEMA_VERSION) {
+    throw pviImportError('too-recent',
+      new Error('schéma v' + from + ', application au schéma v' + STATE_SCHEMA_VERSION));
+  }
+  if (from < STATE_SCHEMA_VERSION || hasLegacyAttachments(raw)) {
+    const migrated = migrateStateV1ToV2(raw);
+    return { state: migrated.state, report: migrated.report, from: from, migrated: true };
+  }
+  return { state: normalizeState(raw), report: null, from: from, migrated: false };
+}
+
 async function importZIP(event) {
-  const file = event.target.files[0];
+  const input = event && event.target;
+  const file = input && input.files && input.files[0];
   if (!file) return;
 
   if (typeof JSZip === 'undefined') {
     alert('Bibliothèque JSZip non disponible.');
+    if (input) input.value = '';
     return;
   }
 
+  const fail = (err) => {
+    const step = (err && err.importStep) || 'read';
+    console.error('[import .pvi] échec à l\'étape « ' + step + ' »', err);
+    const cause = (err && err.importCause && err.importCause.message)
+      ? ' — ' + err.importCause.message : '';
+    alert('Import impossible : ' + (PVI_IMPORT_CAUSES[step] || PVI_IMPORT_CAUSES.read) + '.' + cause
+      + '\n\nLe voyage affiché n\'a pas été modifié.');
+    if (input) input.value = '';
+  };
+
+  let payload;
   try {
-    const zip = await JSZip.loadAsync(file);
-    const dataFile = zip.file('voyage.json');
-    if (!dataFile) {
-      alert('Fichier voyage.json introuvable dans le paquet.');
-      return;
+    payload = await readPviPayload(file);
+  } catch (err) { return fail(err); }
+
+  let prepared;
+  try {
+    prepared = prepareImportedState(payload.state);
+  } catch (err) { return fail(err); }
+
+  // Images : un média absent ou illisible se signale, il n'annule pas le voyage.
+  let missingMedia = 0;
+  if (payload.zip) {
+    for (const spot of prepared.state.spots || []) {
+      if (!spot.imagePath) continue;
+      try {
+        const imgFile = payload.zip.file(spot.imagePath);
+        if (!imgFile) { missingMedia++; continue; }
+        spot.imageBase64 = `data:image/jpeg;base64,${await imgFile.async('base64')}`;
+      } catch (e) { missingMedia++; }
     }
-
-    const jsonText = await dataFile.async('string');
-    const importedState = JSON.parse(jsonText);
-
-    for (const spot of importedState.spots) {
-      if (spot.imagePath) {
-        const imgFile = zip.file(spot.imagePath);
-        if (imgFile) {
-          const base64 = await imgFile.async('base64');
-          spot.imageBase64 = `data:image/jpeg;base64,${base64}`;
-        }
-      }
-    }
-
-    appState.name = importedState.name || 'Mon Voyage';
-    appState.pivotDate = importedState.pivotDate || new Date().toISOString().split('T')[0];
-    const pivotInput = document.getElementById('pivotDateInput');
-    if (pivotInput) {
-      pivotInput.value = appState.pivotDate;
-    }
-
-    appState.zones = importedState.zones || [];
-    appState.hotels = importedState.hotels || [];
-    appState.spots = importedState.spots || [];
-    appState.bonsPlans = importedState.bonsPlans || [];
-    appState.dailyItineraries = importedState.dailyItineraries || {};
-    appState.dailyBonsPlans = importedState.dailyBonsPlans || {};
-    appState.departurePoint = importedState.departurePoint || { name: 'Départ Initial', lat: 48.8566, lng: 2.3522 };
-    appState.arrivalPoint = importedState.arrivalPoint || { name: 'Arrivée Finale', lat: 48.8566, lng: 2.3522 };
-    appState.customTransits = importedState.customTransits || [];
-    appState.transitSpotOrder = importedState.transitSpotOrder || {};
-    appState.routeCache = {};
-    appState.isCacheStale = true;
-    shouldFitBoundsOnce = true;
-
-    if (typeof invalidateRouteCache === 'function') {
-      invalidateRouteCache();
-    }
-
-    saveToLocalStorage();
-    renderApp();
-    alert('Importation du voyage terminée avec succès !');
-  } catch (err) {
-    console.error('Erreur lors de l\'importation ZIP :', err);
-    alert('Échec de la lecture du fichier .pvi');
   }
+
+  // Engagement : l'état précédent reste sous la main jusqu'à preuve du contraire.
+  const previous = appState;
+  appState = Object.assign(prepared.state, {
+    viewMode: previous.viewMode,
+    activeTab: previous.activeTab,
+    mapFocusMode: previous.mapFocusMode,
+    currentSelectedDay: 0
+  });
+  appState.routeCache = {};
+  appState.isCacheStale = true;
+
+  const pivotInput = document.getElementById('pivotDateInput');
+  if (pivotInput) pivotInput.value = appState.pivotDate;
+  const tripNameInput = document.getElementById('tripNameInput');
+  if (tripNameInput) tripNameInput.value = appState.name;
+  shouldFitBoundsOnce = true;
+
+  if (typeof invalidateRouteCache === 'function') {
+    invalidateRouteCache();
+  }
+
+  // Le rendu sert de validation : un voyage qui ne s'affiche pas n'est pas sauvegardé.
+  try {
+    renderApp();
+  } catch (err) {
+    appState = previous;
+    try { renderApp(); } catch (e) { /* l'affichage était déjà hors service */ }
+    return fail(pviImportError('render', err));
+  }
+
+  await saveToLocalStorage();
+  if (input) input.value = '';
+
+  const notes = [];
+  if (missingMedia) notes.push(missingMedia + ' image(s) du paquet sont restées inaccessibles.');
+
+  if (prepared.migrated) {
+    const summary = summarizeMigrationReport(prepared.report);
+    const detail = (prepared.report && prepared.report.details && prepared.report.details.length)
+      ? '\nDétail : ' + prepared.report.details.map(d => d.kind + ' (' + d.id + ')').join(', ')
+      : '';
+    showAppFeedback('<i class="fa-solid fa-database mr-1 text-indigo-500"></i><strong>Migration v'
+      + prepared.from + ' → v2.6</strong> — ' + escAttachHtml(summary)
+      + '. Les rattachements orphelins sont réparables dans l\'analyse de cohérence.');
+    alert('Voyage importé et converti du schéma v' + prepared.from + ' vers le schéma actuel :\n'
+      + summary + '.' + detail
+      + (notes.length ? '\n\n' + notes.join(' ') : '')
+      + '\n\nLe fichier .pvi d\'origine est resté inchangé sur votre disque.');
+    return;
+  }
+
+  alert('Voyage importé (schéma v' + prepared.from + ').'
+    + (notes.length ? '\n\n' + notes.join(' ') : ''));
 }

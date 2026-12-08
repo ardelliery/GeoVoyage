@@ -157,12 +157,6 @@ window.onload = async function() {
     if (!e.target.closest('#spotParentSearch') && !e.target.closest('#spotParentDropdown')) {
       document.getElementById('spotParentDropdown')?.classList.add('hidden');
     }
-    if (!e.target.closest('#spotTargetSearch') && !e.target.closest('#spotTargetDropdown')) {
-      document.getElementById('spotTargetDropdown')?.classList.add('hidden');
-    }
-    if (!e.target.closest('#bpTargetSearch') && !e.target.closest('#bpTargetDropdown')) {
-      document.getElementById('bpTargetDropdown')?.classList.add('hidden');
-    }
   });
 
   const openPrintRoadbookBtn = document.getElementById('openPrintRoadbookBtn');
@@ -200,6 +194,16 @@ window.onload = async function() {
     toggleMapFocus();
   }
   renderApp();
+
+  // Migration éventuellement exécutée à l'ouverture de la base (ancien voyage
+  // conservé localement) : la conversion des rattachements doit être annoncée.
+  const startupReport = (typeof consumeMigrationReport === 'function') ? consumeMigrationReport() : null;
+  if (startupReport) {
+    showAppFeedback('<i class="fa-solid fa-database mr-1 text-indigo-500"></i>'
+      + '<strong>Voyage mis à jour vers le schéma v' + STATE_SCHEMA_VERSION + '</strong> — '
+      + escAttachHtml(summarizeMigrationReport(startupReport))
+      + '. Une copie de l\'état d\'origine est conservée par le navigateur.');
+  }
 
   enrichTripWithOsrmRoutes().then(() => {
     appState.isCacheStale = false;
@@ -383,10 +387,13 @@ function renderApp() {
 function moveZoneOrder(index, direction) {
   const targetIndex = index + direction;
   if (targetIndex < 0 || targetIndex >= appState.zones.length) return;
+  // Le rattachement de trajet est transportable : on image les positions de jambe
+  // avant la permutation, puis on les retrouve après.
+  const before = legPositionsSnapshot();
   const temp = appState.zones[index];
   appState.zones[index] = appState.zones[targetIndex];
   appState.zones[targetIndex] = temp;
-  cleanOrphanTransitsAndTargets();
+  reportLegRemap(remapAttachmentsByLegPosition(before));
   invalidateRouteCache();
   renderApp();
   saveToLocalStorage();
@@ -502,10 +509,11 @@ function renderTravelerUI() {
   if (!routeContainer) return;
   routeContainer.innerHTML = '';
 
-  const daySpotIds = appState.dailyItineraries[curDay] || [];
-  const dayBpIds = appState.dailyBonsPlans[curDay] || [];
+  // v2.6 : une seule tournée pour la journée — les étapes du trajet du jour, puis
+  // les points rattachés à la journée, dans l'ordre de passage réel.
+  const tour = dayRoute.tour || [];
 
-  if (daySpotIds.length === 0 && dayBpIds.length === 0 && !activeHotel && !activeTransit) {
+  if (tour.length === 0 && !activeHotel && !activeTransit) {
     routeContainer.innerHTML = '<p class="text-sm text-slate-500 italic py-4 text-center">Aucune étape enregistrée pour cette journée.</p>';
   } else {
     if (activeTransit) {
@@ -554,9 +562,11 @@ function renderTravelerUI() {
 
     const isRoadDay = activeTransit ? isRoadTransitMode(activeTransit.mode, activeTransit.isNightTransit) : true;
 
-    daySpotIds.forEach((spotId, idx) => {
-      const spot = appState.spots.find(s => s.id === spotId);
-      if (!spot) return;
+    tour.forEach((row, idx) => {
+      if (row.itemType !== 'spot') return;
+      const spot = row.item;
+      // idx = rang dans la tournée fusionnée : c'est aussi l'index du segment
+      // menant à cette étape (segmentsDistances[0] part de l'origine du jour).
       const segDist = dayRoute.segmentsDistances[idx] !== undefined ? dayRoute.segmentsDistances[idx] : 0;
       const parentSpot = spot.parentId ? appState.spots.find(p => p.id === spot.parentId) : null;
 
@@ -593,9 +603,8 @@ function renderTravelerUI() {
       routeContainer.appendChild(el);
     });
 
-    dayBpIds.forEach(bpId => {
-      const bp = appState.bonsPlans.find(b => b.id === bpId);
-      if (!bp) return;
+    tour.filter(r => r.itemType === 'bonplan').forEach((row) => {
+      const bp = row.item;
       const el = document.createElement('div');
       el.className = 'bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/50 rounded-2xl p-4 space-y-2 shadow-sm';
       el.innerHTML = `
@@ -723,10 +732,11 @@ function renderStructureUI() {
       const dateStr = deltaToDateStr(day);
       const shortDate = deltaToShortDateStr(day);
       const dayRoute = calculateDayRoute(day);
-      const daySpotIds = appState.dailyItineraries[day] || [];
-      const dayBpIds = appState.dailyBonsPlans[day] || [];
-      const daySpots = daySpotIds.map(id => appState.spots.find(s => s.id === id)).filter(Boolean);
-      const dayBps = dayBpIds.map(id => appState.bonsPlans.find(bp => bp.id === id)).filter(Boolean);
+      // v2.6 : le rattachement fait foi. Les points de la journée sont les lignes
+      // de tournée dont le conteneur est la journée elle-même.
+      const dayRows = getDayTour(day).filter(r => r.kind === ATTACH_KIND.DAY);
+      const daySpots = dayRows.filter(r => r.itemType === 'spot').map(r => r.item);
+      const dayBps = dayRows.filter(r => r.itemType === 'bonplan').map(r => r.item);
       const dayTransits = dayRoute.transits || [];
       const activeHotel = dayRoute.activeHotel;
 
@@ -776,10 +786,9 @@ function renderStructureUI() {
         dayTransits.forEach((t) => {
           const tCalc = calculateTransitDistances(t);
           const isRoad = isRoadTransitMode(t.mode, t.isNightTransit);
-          const transitBps = appState.bonsPlans.filter(bp => bp.target === t.id);
-          const transitSpotIds = appState.transitSpotOrder && appState.transitSpotOrder[t.id]
-            ? appState.transitSpotOrder[t.id].map(id => appState.spots.find(s => s.id === id)).filter(Boolean)
-            : [];
+          const legRows = getContainerSequence(t.id);
+          const transitBps = legRows.filter(r => r.itemType === 'bonplan').map(r => r.item);
+          const transitSpotIds = legRows.filter(r => r.itemType === 'spot').map(r => r.item);
           const tRouteInfo = isRoad
             ? getEffectiveDistanceAndDuration(t.id, tCalc.totalDist)
             : { isOsrm: false, distanceKm: tCalc.totalDist, durationMin: null };
@@ -939,12 +948,12 @@ function renderStructureUI() {
     returnDays.className = 'p-2.5 pt-0 space-y-2';
 
     for (let day = lastZoneDay + 1; day < totalDays; day++) {
+      const dateStr = deltaToDateStr(day);
       const shortDate = deltaToShortDateStr(day);
       const dayRoute = calculateDayRoute(day);
-      const daySpotIds = appState.dailyItineraries[day] || [];
-      const dayBpIds = appState.dailyBonsPlans[day] || [];
-      const daySpots = daySpotIds.map(id => appState.spots.find(s => s.id === id)).filter(Boolean);
-      const dayBps = dayBpIds.map(id => appState.bonsPlans.find(bp => bp.id === id)).filter(Boolean);
+      const dayRows = getDayTour(day).filter(r => r.kind === ATTACH_KIND.DAY);
+      const daySpots = dayRows.filter(r => r.itemType === 'spot').map(r => r.item);
+      const dayBps = dayRows.filter(r => r.itemType === 'bonplan').map(r => r.item);
       const dayTransits = dayRoute.transits || [];
       const activeHotel = dayRoute.activeHotel;
 
@@ -1191,22 +1200,103 @@ function renderStructureUI() {
   container.appendChild(zoneDetailEl);
 }
 
-function detachSpotFromDay(day, spotId) {
-  if (appState.dailyItineraries[day]) {
-    appState.dailyItineraries[day] = appState.dailyItineraries[day].filter(id => id !== spotId);
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
+function detachSpotFromDay(day, spotId) { attachDetach(ITEM_TYPE.SPOT, spotId); }
+
+function detachBonPlanFromDay(day, bonPlanId) { attachDetach(ITEM_TYPE.BONPLAN, bonPlanId); }
+
+/**
+ * Carte d'identification d'une jambe, affichee en tete de la tournee du jour.
+ * v2.6 : la jambe ne liste plus ses etapes — elles ont un rang dans la tournee.
+ */
+function transitBannerEl(transit) {
+  const tCalc = calculateTransitDistances(transit);
+  let directKm = 0;
+  if (tCalc.originPoint && tCalc.destPoint) {
+    directKm = haversineDistanceKm(tCalc.originPoint.lat, tCalc.originPoint.lng,
+      tCalc.destPoint.lat, tCalc.destPoint.lng);
   }
+  const el = document.createElement('div');
+  el.className = 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/50 rounded-xl p-2.5 text-xs sm:text-sm';
+  el.innerHTML = `
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center space-x-2 min-w-0">
+        <span class="text-sm shrink-0">${getTransitModeIcon(transit.mode)}</span>
+        <span class="font-semibold text-amber-900 dark:text-amber-200 truncate">${transitLabel(transit)}</span>
+        ${transit.isNightTransit ? `<span class="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full font-bold shrink-0">🛌 Nuit à bord${transit.nightCount > 1 ? ` (${transit.nightCount} nuits)` : ''}</span>` : ''}
+      </div>
+      <div class="flex items-center space-x-1.5 shrink-0">
+        <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">${tCalc.totalDist.toFixed(1)} km</span>
+        <span class="text-[11px] text-slate-500 dark:text-slate-400" title="Distance ajoutée par le tracé et les étapes">détour +${Math.max(0, tCalc.totalDist - directKm).toFixed(1)} km</span>
+        <button onclick="openAttachPicker('${transit.id}')" class="px-2 py-1 rounded-lg bg-amber-200 dark:bg-amber-800/60 hover:bg-amber-300 dark:hover:bg-amber-700 text-amber-950 dark:text-white font-semibold text-[11px]" title="Ajouter une étape sur ce trajet"><i class="fa-solid fa-plus mr-1"></i>Étape</button>
+        <button onclick="editTransitModal('${transit.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Configurer le trajet"><i class="fa-solid fa-gear"></i></button>
+      </div>
+    </div>
+    ${renderTransitEndpointsSummary(transit)}
+  `;
+  return el;
 }
 
-function detachBonPlanFromDay(day, bonPlanId) {
-  if (appState.dailyBonsPlans[day]) {
-    appState.dailyBonsPlans[day] = appState.dailyBonsPlans[day].filter(id => id !== bonPlanId);
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
+/**
+ * Une ligne de la tournee du jour. Le rang affiche est le rang reel de passage :
+ * etapes de jambe et points de journee partagent la meme numerotation, donc
+ * ctx.segments[idx] est bien le segment qui mene a cette ligne.
+ */
+function tourRowEl(row, idx, ctx) {
+  const it = row.item;
+  const onLeg = row.kind === ATTACH_KIND.TRANSIT;
+  const isBp = row.itemType === ITEM_TYPE.BONPLAN;
+  const kind = isBp ? ITEM_TYPE.BONPLAN : ITEM_TYPE.SPOT;
+  const segDist = ctx.segments[idx] !== undefined ? ctx.segments[idx] : 0;
+
+  let segmentDisplay = `+${segDist.toFixed(1)} km`;
+  if (ctx.isRoad) {
+    const segData = getSegmentOsrmData(ctx.dayCid, idx, segDist, ctx.totalDist);
+    const durFormatted = formatDuration(segData.durationMin);
+    segmentDisplay = segData.isOsrm
+      ? `🚗 +${segData.distanceKm.toFixed(1)} km${durFormatted ? ` (~${durFormatted})` : ''}`
+      : `+${segDist.toFixed(1)} km`;
   }
+
+  const parentSpot = (!isBp && it.parentId) ? appState.spots.find(p => p.id === it.parentId) : null;
+  const el = document.createElement('div');
+  el.id = isBp ? `card-bonplan-${it.id}` : `card-spot-${it.id}`;
+  el.className = isBp
+    ? 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/40 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm'
+    : (onLeg
+      ? 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/50 rounded-xl p-3 space-y-1 text-xs sm:text-sm'
+      : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm');
+
+  const titleHtml = isBp
+    ? `<i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>${it.title}${it.category ? ` <span class="text-xs text-amber-600 dark:text-amber-400">(${it.category})</span>` : ''}`
+    : it.name;
+  const warm = isBp || onLeg;
+
+  el.innerHTML = `
+    <div class="flex items-center justify-between">
+      <div class="flex items-center space-x-2.5 truncate">
+        <span class="w-6 h-6 rounded-full ${warm ? 'bg-amber-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer" onclick="centerMapOnCoords(${it.lat}, ${it.lng})" title="Centrer">${idx + 1}</span>
+        <div class="truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${it.lat}, ${it.lng})">
+          <span class="${warm ? 'text-amber-900 dark:text-amber-200' : 'text-slate-900 dark:text-slate-200'} font-semibold truncate block">${titleHtml}</span>
+          ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
+          ${onLeg ? `<span class="text-[10px] text-amber-700 dark:text-amber-300 block"><i class="fa-solid fa-route mr-1"></i>étape de ${escAttachHtml(transitLabel(row.transit))}</span>` : ''}
+        </div>
+      </div>
+      <div class="flex items-center space-x-1 shrink-0">
+        <button onclick="centerMapOnCoords(${it.lat}, ${it.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+        <a href="${getGoogleMapsUrl(it.lat, it.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+        <button onclick="${isBp ? `editBonPlan('${it.id}')` : `editSpot('${it.id}')`}" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
+        <button onclick="attachMove('${kind}', '${it.id}', -1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Monter dans la tournée"><i class="fa-solid fa-arrow-up text-xs"></i></button>
+        <button onclick="attachMove('${kind}', '${it.id}', 1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Descendre dans la tournée"><i class="fa-solid fa-arrow-down text-xs"></i></button>
+        <button onclick="attachToggle('${kind}', '${it.id}')" class="p-1.5 text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition" title="Basculer du trajet à la tournée du jour et inversement"><i class="fa-solid fa-right-left text-xs"></i></button>
+        <button onclick="attachDetach('${kind}', '${it.id}')" class="p-1.5 text-amber-600 dark:text-amber-400 hover:text-amber-500 transition" title="Retirer de la tournée (rien n'est supprimé du voyage)"><i class="fa-solid fa-link-slash"></i></button>
+      </div>
+    </div>
+    ${it.desc ? `<p class="text-xs ${isBp ? 'text-amber-800 dark:text-amber-100' : 'text-slate-600 dark:text-slate-300'} pl-8">${it.desc}</p>` : ''}
+    ${it.url ? `<div class="pl-8 pt-0.5"><a href="${it.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${it.url}</span></a></div>` : ''}
+    <div class="text-xs text-emerald-600 dark:text-emerald-400 font-mono pl-8 pt-0.5">➔ Distance : ${segmentDisplay}</div>
+    ${it.imageBase64 ? `<div class="pl-8 pt-1.5"><img src="${it.imageBase64}" class="w-28 h-20 object-cover rounded-xl border border-slate-300 dark:border-slate-700"></div>` : ''}
+  `;
+  return el;
 }
 
 function renderPlanningUI() {
@@ -1254,40 +1344,22 @@ function renderPlanningUI() {
     }
   }
 
-  const addSelect = document.getElementById('addSpotToDaySelect');
-  if (addSelect) {
-    addSelect.innerHTML = '<option value="">-- Choisir un spot --</option>';
-    appState.spots.forEach(s => { 
-      const parentSpot = s.parentId ? appState.spots.find(p => p.id === s.parentId) : null;
-      const label = parentSpot ? `↳ ${s.name} (Sous-spot de ${parentSpot.name})` : s.name;
-      addSelect.innerHTML += `<option value="${s.id}">${label}</option>`; 
-    });
-  }
-
-  const addBpSelect = document.getElementById('addBonPlanToDaySelect');
-  if (addBpSelect) {
-    addBpSelect.innerHTML = '<option value="">-- Choisir un bon plan --</option>';
-    appState.bonsPlans.forEach(bp => { addBpSelect.innerHTML += `<option value="${bp.id}">${bp.title} (${bp.category})</option>`; });
-  }
+  // v2.6 : les listes deroulantes « choisir un spot / un bon plan » ont laisse la
+  // place au selecteur de rattachement, qui trie par proximity et reste dans
+  // l'onglet. Rien a peupler ici.
 
   const routeContainer = document.getElementById('dayRouteList');
   if (!routeContainer) return;
   routeContainer.innerHTML = '';
 
-  const daySpotIds = appState.dailyItineraries[curDay] || [];
-  const dayBpIds = appState.dailyBonsPlans[curDay] || [];
+  // v2.6 : une seule liste pour la journee — les etapes des jambes du jour, puis
+  // les points rattaches a la journee. Un rang, une distance, une somme.
+  const tour = dayRoute.tour || [];
+  const activeTransit = (dayRoute.transits && dayRoute.transits.length > 0) ? dayRoute.transits[0] : null;
+  const activeTransitId = activeTransit ? activeTransit.id : '';
+  const isCurrentDayRoad = activeTransit ? isRoadTransitMode(activeTransit.mode, activeTransit.isNightTransit) : true;
 
-  let transitBps = [];
-  let activeTransitId = '';
-  let isCurrentDayRoad = true;
-  if (dayRoute.transits && dayRoute.transits.length > 0) {
-    const tObj = dayRoute.transits[0];
-    activeTransitId = tObj.id;
-    isCurrentDayRoad = isRoadTransitMode(tObj.mode, tObj.isNightTransit);
-    transitBps = appState.bonsPlans.filter(bp => bp.target === activeTransitId);
-  }
-
-  if (daySpotIds.length === 0 && dayBpIds.length === 0 && transitBps.length === 0 && !dayRoute.originPoint && dayRoute.transitSpots.length === 0 && !activeHotel) {
+  if (tour.length === 0 && !dayRoute.originPoint && !activeHotel) {
     routeContainer.innerHTML = '<p class="text-xs sm:text-sm text-slate-500 italic py-2">Aucun spot ou bon plan programmé pour cette journée.</p>';
   } else {
     if (activeHotel) {
@@ -1325,142 +1397,27 @@ function renderPlanningUI() {
       routeContainer.appendChild(originItem);
     }
 
-    if (dayRoute.transitSpots && dayRoute.transitSpots.length > 0) {
-      dayRoute.transitSpots.forEach((ts, tIdx) => {
-        const transitSegDist = dayRoute.segmentsDistances[tIdx] !== undefined ? dayRoute.segmentsDistances[tIdx] : 0;
-        const parentSpot = ts.parentId ? appState.spots.find(p => p.id === ts.parentId) : null;
-        
-        let transitSegDisplay = `+${transitSegDist.toFixed(1)} km`;
-        if (isCurrentDayRoad && activeTransitId) {
-          const segData = getSegmentOsrmData(activeTransitId, tIdx, transitSegDist, dayRoute.totalDist);
-          const durFormatted = formatDuration(segData.durationMin);
-          transitSegDisplay = segData.isOsrm 
-            ? `🚗 +${segData.distanceKm.toFixed(1)} km${durFormatted ? ` (~${durFormatted})` : ''}`
-            : `+${transitSegDist.toFixed(1)} km`;
-        }
+    // v2.6 : la jambe s'identifie, elle ne liste plus ses etapes a part.
+    if (activeTransit) routeContainer.appendChild(transitBannerEl(activeTransit));
 
-        const tItem = document.createElement('div');
-        tItem.id = `card-spot-${ts.id}`;
-        tItem.className = 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/50 rounded-xl p-3 space-y-1 text-xs sm:text-sm';
-        tItem.innerHTML = `
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-2 truncate">
-              <span class="w-6 h-6 rounded-full bg-amber-600 text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer" onclick="centerMapOnCoords(${ts.lat}, ${ts.lng})" title="Centrer">T</span>
-              <div class="truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${ts.lat}, ${ts.lng})">
-                <span class="text-amber-900 dark:text-amber-200 font-semibold truncate block">${ts.name} <span class="text-xs text-amber-600 dark:text-amber-400">(Transit)</span></span>
-                ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
-              </div>
-            </div>
-            <div class="flex items-center space-x-1 shrink-0">
-              <button onclick="centerMapOnCoords(${ts.lat}, ${ts.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-              <a href="${getGoogleMapsUrl(ts.lat, ts.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-              <button onclick="editSpot('${ts.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
-              <button onclick="moveTransitSpot('${activeTransitId}', ${tIdx}, -1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Monter"><i class="fa-solid fa-arrow-up text-xs"></i></button>
-              <button onclick="moveTransitSpot('${activeTransitId}', ${tIdx}, 1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Descendre"><i class="fa-solid fa-arrow-down text-xs"></i></button>
-              <button onclick="unassignSpot('${ts.id}')" class="p-1.5 text-amber-600 dark:text-amber-400 transition" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
-            </div>
-          </div>
-          ${ts.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300 pl-8">${ts.desc}</p>` : ''}
-          ${ts.imageBase64 ? `<div class="pl-8 pt-1.5"><img src="${ts.imageBase64}" class="w-28 h-20 object-cover rounded-xl border border-slate-300 dark:border-slate-700"></div>` : ''}
-          <div class="text-xs text-emerald-600 dark:text-emerald-400 font-mono pl-8">➔ Distance : ${transitSegDisplay}</div>
-        `;
-        routeContainer.appendChild(tItem);
-      });
-    }
+    // Tournee fusionnee : une liste, une numerotation, une somme.
+    const tourCtx = {
+      segments: dayRoute.segmentsDistances,
+      totalDist: dayRoute.totalDist,
+      isRoad: isCurrentDayRoad,
+      dayCid: `day_${curDay}`
+    };
+    tour.forEach((row, idx) => routeContainer.appendChild(tourRowEl(row, idx, tourCtx)));
 
-    daySpotIds.forEach((spotId, idx) => {
-      const spot = appState.spots.find(s => s.id === spotId);
-      if (!spot) return;
-
-      const offsetIndex = (dayRoute.transitSpots ? dayRoute.transitSpots.length : 0) + idx;
-      const segDist = dayRoute.segmentsDistances[offsetIndex] !== undefined ? dayRoute.segmentsDistances[offsetIndex] : 0;
-      const parentSpot = spot.parentId ? appState.spots.find(p => p.id === spot.parentId) : null;
-
-      let segmentDisplay = `+${segDist.toFixed(1)} km`;
-      if (isCurrentDayRoad) {
-        const segData = getSegmentOsrmData(`day_${curDay}`, offsetIndex, segDist, dayRoute.totalDist);
-        const durFormatted = formatDuration(segData.durationMin);
-        segmentDisplay = segData.isOsrm 
-          ? `🚗 +${segData.distanceKm.toFixed(1)} km${durFormatted ? ` (~${durFormatted})` : ''}`
-          : `+${segDist.toFixed(1)} km`;
-      }
-
-      const item = document.createElement('div');
-      item.id = `card-spot-${spot.id}`;
-      item.className = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm';
-      item.innerHTML = `
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2.5 truncate">
-            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer" onclick="centerMapOnCoords(${spot.lat}, ${spot.lng})" title="Centrer">${idx + 1}</span>
-            <div class="truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${spot.lat}, ${spot.lng})">
-              <span class="text-slate-900 dark:text-slate-200 font-semibold truncate block">${spot.name}</span>
-              ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
-            </div>
-          </div>
-          <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="centerMapOnCoords(${spot.lat}, ${spot.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-            <a href="${getGoogleMapsUrl(spot.lat, spot.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-            <button onclick="editSpot('${spot.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
-            <button onclick="moveSpotInDay(${curDay}, ${idx}, -1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Monter"><i class="fa-solid fa-arrow-up text-xs"></i></button>
-            <button onclick="moveSpotInDay(${curDay}, ${idx}, 1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Descendre"><i class="fa-solid fa-arrow-down text-xs"></i></button>
-            <button onclick="removeSpotFromDay(${curDay}, ${idx})" class="p-1.5 text-amber-600 dark:text-amber-400 hover:text-amber-500 transition" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
-          </div>
-        </div>
-        ${spot.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300 pl-8">${spot.desc}</p>` : ''}
-        ${spot.url ? `<div class="pl-8 pt-0.5"><a href="${spot.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${spot.url}</span></a></div>` : ''}
-        <div class="text-xs text-emerald-600 dark:text-emerald-400 font-mono pl-8 pt-0.5">➔ Distance : ${segmentDisplay}</div>
-        ${spot.imageBase64 ? `<div class="pl-8 pt-1.5"><img src="${spot.imageBase64}" class="w-28 h-20 object-cover rounded-xl border border-slate-300 dark:border-slate-700"></div>` : ''}
-      `;
-      routeContainer.appendChild(item);
-    });
-
-    transitBps.forEach(bp => {
-      const item = document.createElement('div');
-      item.id = `card-bonplan-${bp.id}`;
-      item.className = 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/40 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm';
-      item.innerHTML = `
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2 truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})">
-            <i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 shrink-0"></i>
-            <span class="text-amber-900 dark:text-amber-200 font-semibold truncate">[Transit] ${bp.title}</span>
-          </div>
-          <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-            <a href="${getGoogleMapsUrl(bp.lat, bp.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-            <button onclick="editBonPlan('${bp.id}')" class="p-1.5 text-amber-600 dark:text-amber-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
-          </div>
-        </div>
-        ${bp.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100 pl-6">${bp.desc}</p>` : ''}
-        ${bp.url ? `<div class="pl-6"><a href="${bp.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${bp.url}</span></a></div>` : ''}
-      `;
-      routeContainer.appendChild(item);
-    });
-
-    dayBpIds.forEach((bpId, idx) => {
-      const bp = appState.bonsPlans.find(b => b.id === bpId);
-      if (!bp) return;
-
-      const item = document.createElement('div');
-      item.id = `card-bonplan-${bp.id}`;
-      item.className = 'bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800/40 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm';
-      item.innerHTML = `
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2 truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})">
-            <i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 shrink-0"></i>
-            <span class="text-amber-900 dark:text-amber-200 font-semibold truncate">${bp.title}</span>
-          </div>
-          <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-            <a href="${getGoogleMapsUrl(bp.lat, bp.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-            <button onclick="editBonPlan('${bp.id}')" class="p-1.5 text-amber-600 dark:text-amber-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
-            <button onclick="removeBonPlanFromDay(${curDay}, ${idx})" class="p-1.5 text-amber-600 dark:text-amber-400 hover:text-amber-500 transition" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
-          </div>
-        </div>
-        ${bp.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100 pl-6">${bp.desc}</p>` : ''}
-        ${bp.url ? `<div class="pl-6"><a href="${bp.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${bp.url}</span></a></div>` : ''}
-      `;
-      routeContainer.appendChild(item);
-    });
+    // Ajouter un point a la journee : le selecteur trie par proximite du depart.
+    const addRow = document.createElement('div');
+    addRow.className = 'pt-1';
+    addRow.innerHTML = `
+      <button onclick="openAttachPicker(dayCid(${curDay}))" class="w-full py-2 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-400 text-xs font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition">
+        <i class="fa-solid fa-plus mr-1.5"></i>Ajouter un point à la tournée du jour
+      </button>
+    `;
+    routeContainer.appendChild(addRow);
 
     if (dayRoute.destPoint && !activeHotel) {
       const destItem = document.createElement('div');
@@ -1496,77 +1453,14 @@ function changeDay(delta) {
   }
 }
 
-function addSpotToCurrentDay() {
-  const select = document.getElementById('addSpotToDaySelect');
-  if (!select) return;
-  const spotId = select.value;
-  if (!spotId) return;
-  const curDay = appState.currentSelectedDay;
-  if (!appState.dailyItineraries[curDay]) appState.dailyItineraries[curDay] = [];
-  if (!appState.dailyItineraries[curDay].includes(spotId)) appState.dailyItineraries[curDay].push(spotId);
-  invalidateRouteCache();
-  renderApp();
-  saveToLocalStorage();
-}
 
-function addBonPlanToCurrentDay() {
-  const select = document.getElementById('addBonPlanToDaySelect');
-  if (!select) return;
-  const bpId = select.value;
-  if (!bpId) return;
-  const curDay = appState.currentSelectedDay;
-  if (!appState.dailyBonsPlans[curDay]) appState.dailyBonsPlans[curDay] = [];
-  if (!appState.dailyBonsPlans[curDay].includes(bpId)) appState.dailyBonsPlans[curDay].push(bpId);
-  invalidateRouteCache();
-  renderApp();
-  saveToLocalStorage();
-}
-
-function moveSpotInDay(day, idx, direction) {
-  const list = appState.dailyItineraries[day];
-  if (!list) return;
-  const targetIdx = idx + direction;
-  if (targetIdx >= 0 && targetIdx < list.length) {
-    const temp = list[idx];
-    list[idx] = list[targetIdx];
-    list[targetIdx] = temp;
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
-  }
-}
-
-function moveTransitSpot(transitId, idx, direction) {
-  if (!appState.transitSpotOrder || !appState.transitSpotOrder[transitId]) return;
-  const list = appState.transitSpotOrder[transitId];
-  const targetIdx = idx + direction;
-  if (targetIdx >= 0 && targetIdx < list.length) {
-    const temp = list[idx];
-    list[idx] = list[targetIdx];
-    list[targetIdx] = temp;
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
-  }
-}
-
-function removeSpotFromDay(day, idx) {
-  if (appState.dailyItineraries[day]) {
-    appState.dailyItineraries[day].splice(idx, 1);
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
-  }
-}
-
-function removeBonPlanFromDay(day, idx) {
-  if (appState.dailyBonsPlans[day]) {
-    appState.dailyBonsPlans[day].splice(idx, 1);
-    invalidateRouteCache();
-    renderApp();
-    saveToLocalStorage();
-  }
-}
+// v2.6 : les six helpers de rattachement v1 sont supprimés — addSpotToCurrentDay,
+// addBonPlanToCurrentDay, moveSpotInDay, moveTransitSpot, removeSpotFromDay,
+// removeBonPlanFromDay — ainsi que les tables dailyItineraries, dailyBonsPlans et
+// transitSpotOrder. Ajouter, réordonner et retirer passent tous par attach*
+// (modals.js), qui n'écrit que item.attach. Aucune référence restante : les
+// listes déroulantes « choisir un spot » de l'onglet Planning ont laissé place au
+// sélecteur de rattachement, qui trie par proximité et ne change pas d'onglet.
 
 function renderAllSpotsUI() {
   const validTransits = getTransits();
@@ -1584,23 +1478,20 @@ function renderAllSpotsUI() {
 
   spotsContainer.innerHTML = appState.spots.length === 0 ? '<p class="text-xs sm:text-sm text-slate-500 italic">Aucun spot créé</p>' : '';
   appState.spots.forEach(s => {
+    const sCid = cidOfItem(s);
+    const sDay = sCid && isDayCid(sCid) ? dayFromCid(sCid) : null;
     let attachmentBadges = '';
-    if (s.target) {
-      const tObj = validTransits.find(t => t.id === s.target);
-      attachmentBadges += `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : s.target}</span>`;
+    if (sCid && sDay === null) {
+      const tObj = validTransits.find(t => t.id === sCid);
+      attachmentBadges += `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : escAttachHtml(sCid)}</span>`;
     }
 
-    let assignedDays = [];
-    Object.keys(appState.dailyItineraries).forEach(d => {
-      if (appState.dailyItineraries[d] && appState.dailyItineraries[d].includes(s.id)) assignedDays.push(`J+${d}`);
-    });
-
-    if (assignedDays.length > 0) {
-      attachmentBadges += `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:underline" onclick="jumpToDay(${assignedDays[0].replace('J+', '')})">Jours : ${assignedDays.join(', ')}</span>`;
+    if (sDay !== null) {
+      attachmentBadges += `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:underline" onclick="jumpToDay(${sDay})" title="Rang ${(getContainerSequence(sCid).findIndex(r => r.id === s.id) + 1)} dans la tournée">Jour : J+${sDay}</span>`;
     }
 
     let nearestZoneBadge = '';
-    if (!s.target && assignedDays.length === 0) {
+    if (!sCid) {
       attachmentBadges = '<span class="text-[11px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded-md font-medium">Libre</span>';
       const nearest = getNearestZoneInfo(s.lat, s.lng);
       if (nearest) {
@@ -1613,13 +1504,12 @@ function renderAllSpotsUI() {
 
     let assignmentSelectOptions = '<option value="">-- Rattacher... --</option>';
     validTransits.forEach(t => {
-      const isSelected = s.target === t.id ? 'selected' : '';
+      const isSelected = sCid === t.id ? 'selected' : '';
       assignmentSelectOptions += `<option value="transit:${t.id}" ${isSelected}>Transit: ${t.name}</option>`;
     });
     const totalDays = getTotalDays();
     for (let d = 0; d < totalDays; d++) {
-      const isAssignedToDay = assignedDays.includes(`J+${d}`);
-      const isSelected = isAssignedToDay ? 'selected' : '';
+      const isSelected = sDay === d ? 'selected' : '';
       const contextDesc = getDayContextDescription(d);
       assignmentSelectOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${contextDesc}</option>`;
     }
@@ -1660,19 +1550,16 @@ function renderAllSpotsUI() {
 
   bpContainer.innerHTML = appState.bonsPlans.length === 0 ? '<p class="text-xs sm:text-sm text-slate-500 italic">Aucun bon plan créé</p>' : '';
   appState.bonsPlans.forEach(bp => {
+    const bpCid = cidOfItem(bp);
+    const bpDay = bpCid && isDayCid(bpCid) ? dayFromCid(bpCid) : null;
     let bpAttachmentLabel = '<span class="text-[11px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded-md font-medium">Libre</span>';
     let nearestZoneBadge = '';
 
-    let assignedDaysBp = [];
-    Object.keys(appState.dailyBonsPlans).forEach(d => {
-      if (appState.dailyBonsPlans[d] && appState.dailyBonsPlans[d].includes(bp.id)) assignedDaysBp.push(`J+${d}`);
-    });
-
-    if (bp.target) {
-      const tObj = validTransits.find(t => t.id === bp.target);
-      bpAttachmentLabel = `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : bp.target}</span>`;
-    } else if (assignedDaysBp.length > 0) {
-      bpAttachmentLabel = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:underline" onclick="jumpToDay(${assignedDaysBp[0].replace('J+', '')})">Jours : ${assignedDaysBp.join(', ')}</span>`;
+    if (bpCid && bpDay === null) {
+      const tObj = validTransits.find(t => t.id === bpCid);
+      bpAttachmentLabel = `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : escAttachHtml(bpCid)}</span>`;
+    } else if (bpDay !== null) {
+      bpAttachmentLabel = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:underline" onclick="jumpToDay(${bpDay})" title="Rang ${(getContainerSequence(bpCid).findIndex(r => r.id === bp.id) + 1)} dans la tournée">Jour : J+${bpDay}</span>`;
     } else {
       const nearest = getNearestZoneInfo(bp.lat, bp.lng);
       if (nearest) {
@@ -1682,13 +1569,12 @@ function renderAllSpotsUI() {
 
     let bpAssignmentOptions = '<option value="">-- Rattacher... --</option>';
     validTransits.forEach(t => {
-      const isSelected = bp.target === t.id ? 'selected' : '';
+      const isSelected = bpCid === t.id ? 'selected' : '';
       bpAssignmentOptions += `<option value="transit:${t.id}" ${isSelected}>Transit: ${t.name}</option>`;
     });
     const totalDays = getTotalDays();
     for (let d = 0; d < totalDays; d++) {
-      const isAssignedToDay = assignedDaysBp.includes(`J+${d}`);
-      const isSelected = isAssignedToDay ? 'selected' : '';
+      const isSelected = bpDay === d ? 'selected' : '';
       const contextDesc = getDayContextDescription(d);
       bpAssignmentOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${contextDesc}</option>`;
     }
@@ -1741,7 +1627,7 @@ function checkCoherence() {
       const effectiveCheckout = comp.checkinDay + comp.nights;
       
       for (let d = comp.checkinDay; d < effectiveCheckout; d++) {
-        const daySpots = (appState.dailyItineraries[d] || []).map(id => appState.spots.find(s => s.id === id)).filter(Boolean);
+        const daySpots = getDayTour(d).filter(r => r.kind === ATTACH_KIND.DAY && r.itemType === ITEM_TYPE.SPOT).map(r => r.item);
         daySpots.forEach(s => {
           const dist = haversineDistanceKm(hotel.lat, hotel.lng, s.lat, s.lng);
           if (dist > radius) {
@@ -1758,10 +1644,11 @@ function checkCoherence() {
   const totalDays = getTotalDays();
   const transits = getTransits();
   for (let d = 0; d < totalDays; d++) {
-    const daySpots = appState.dailyItineraries[d] || [];
+    // v2.6 : une journee est occupee des qu'une etape y passe, jambe ou journee.
+    const dayTour = getDayTour(d);
     const hasNightTransit = transits.some(t => t.day === d && t.isNightTransit);
-    
-    if (daySpots.length === 0 && !hasNightTransit) {
+
+    if (dayTour.length === 0 && !hasNightTransit) {
       const dateStr = deltaToDateStr(d);
       alerts.push({
         type: 'info',
@@ -1824,8 +1711,9 @@ async function enrichTripWithOsrmRoutes() {
     const dayRoute = calculateDayRoute(d);
     let points = [];
     if (dayRoute.originPoint) points.push(dayRoute.originPoint);
-    dayRoute.transitSpots.forEach(s => points.push(s));
-    dayRoute.spots.forEach(s => points.push(s));
+    // v2.6 : la journee n'a qu'une sequence — les etapes de jambe, puis les
+    // points de journee — donc la route OSRM suit exactement l'affichage.
+    (dayRoute.tour || []).forEach(row => points.push(row.item));
     if (dayRoute.destPoint) points.push(dayRoute.destPoint);
 
     if (points.length >= 2 && typeof fetchOsrmRoute === 'function') {
@@ -1914,16 +1802,10 @@ async function generateRoadbookContent() {
     const isDayRoad = activeTForDay ? isRoadTransitMode(activeTForDay.mode, activeTForDay.isNightTransit) : true;
     const dayRouteInfo = isDayRoad ? getEffectiveDistanceAndDuration(`day_${day}`, dayRoute.totalDist) : { isOsrm: false, distanceKm: dayRoute.totalDist, durationMin: null };
 
-    const daySpotsIds = appState.dailyItineraries[day] || [];
-    const daySpots = daySpotsIds.map(id => appState.spots.find(s => s.id === id)).filter(Boolean);
-    const dayBpIds = appState.dailyBonsPlans[day] || [];
-    const dayBonsPlans = dayBpIds.map(id => appState.bonsPlans.find(bp => bp.id === id)).filter(Boolean);
-
-    let transitBps = [];
-    if (dayRoute.transits && dayRoute.transits.length > 0) {
-      const tId = dayRoute.transits[0].id;
-      transitBps = appState.bonsPlans.filter(bp => bp.target === tId);
-    }
+    // v2.6 : le roadbook suit la meme tournee fusionnee que l'onglet Planning.
+    const tour = dayRoute.tour || [];
+    const daySpots = tour.filter(r => r.itemType === ITEM_TYPE.SPOT).map(r => r.item);
+    const dayBonsPlans = tour.filter(r => r.itemType === ITEM_TYPE.BONPLAN).map(r => r.item);
 
     const durText = dayRouteInfo.durationMin ? ` (~${formatDuration(dayRouteInfo.durationMin)})` : '';
 
@@ -1967,15 +1849,16 @@ async function generateRoadbookContent() {
       html += `<div class="bg-blue-50/70 border border-blue-200 p-2.5 rounded-lg text-xs text-blue-900 flex flex-col space-y-1"><div class="flex justify-between items-center"><span><i class="fas fa-hotel mr-1.5 text-blue-600"></i><strong>Hébergement actif :</strong> ${activeHotel.name}</span><span class="text-[10px] text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Rayon: ${activeHotel.radiusKm || 50} km</span></div>${activeHotel.desc ? `<div class="text-blue-800 italic">${activeHotel.desc}</div>` : ''}${activeHotel.url ? `<div><a href="${activeHotel.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${activeHotel.url}</a></div>` : ''}</div>`;
     }
 
-    html += `<div class="space-y-1.5"><h4 class="text-xs font-bold text-slate-500 uppercase">Spots prévus</h4>`;
-    const combinedDisplaySpots = [...(dayRoute.transitSpots || []), ...daySpots];
-    if (combinedDisplaySpots.length === 0) {
+    html += `<div class="space-y-1.5"><h4 class="text-xs font-bold text-slate-500 uppercase">Tournee du jour</h4>`;
+    if (daySpots.length === 0) {
       html += `<p class="text-xs text-slate-400 italic">Aucun spot programmé pour cette journée.</p>`;
     } else {
       html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">`;
-      combinedDisplaySpots.forEach((s, idx) => {
+      tour.forEach((row, idx) => {
+        if (row.itemType !== ITEM_TYPE.SPOT) return;
+        const s = row.item;
+        const isTransitSpot = row.kind === ATTACH_KIND.TRANSIT;
         const segDist = dayRoute.segmentsDistances[idx] !== undefined ? dayRoute.segmentsDistances[idx] : 0;
-        const isTransitSpot = dayRoute.transitSpots && dayRoute.transitSpots.includes(s);
         const parentSpot = s.parentId ? appState.spots.find(p => p.id === s.parentId) : null;
 
         let segDisplay = `+${segDist.toFixed(1)} km`;
@@ -1990,7 +1873,7 @@ async function generateRoadbookContent() {
         html += `
           <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
             <div class="font-bold text-slate-800 flex items-center justify-between">
-              <span class="flex items-center"><span class="w-4 h-4 rounded-full ${isTransitSpot ? 'bg-amber-600' : 'bg-emerald-600'} text-white text-[10px] flex items-center justify-center mr-1.5 font-mono">${isTransitSpot ? 'T' : idx + 1}</span>${s.name} ${isTransitSpot ? '(Transit)' : ''}</span>
+              <span class="flex items-center"><span class="w-4 h-4 rounded-full ${isTransitSpot ? 'bg-amber-600' : 'bg-emerald-600'} text-white text-[10px] flex items-center justify-center mr-1.5 font-mono">${idx + 1}</span>${s.name} ${isTransitSpot ? '(étape de jambe)' : ''}</span>
               <span class="text-[10px] text-emerald-600 font-mono">${segDisplay}</span>
             </div>
             ${parentSpot ? `<div class="text-[10px] text-indigo-600 font-medium">↳ Sous-spot de : ${parentSpot.name}</div>` : ''}
@@ -2004,10 +1887,9 @@ async function generateRoadbookContent() {
     }
     html += `</div>`;
 
-    const allDayBPs = [...transitBps, ...dayBonsPlans];
-    if (allDayBPs.length > 0) {
+    if (dayBonsPlans.length > 0) {
       html += `<div class="space-y-1.5 pt-2"><h4 class="text-xs font-bold text-amber-600 uppercase">Bons Plans du jour</h4><div class="grid grid-cols-1 md:grid-cols-2 gap-2">`;
-      allDayBPs.forEach(bp => {
+      dayBonsPlans.forEach(bp => {
         html += `
           <div class="p-2.5 bg-amber-50 rounded-lg border border-amber-200 text-xs space-y-1">
             <div class="font-bold text-amber-950 flex justify-between">
@@ -2071,27 +1953,14 @@ async function generateRoadbookContent() {
 function locateAndHighlightItem(type, id) {
   if (map) map.closePopup();
 
+  // v2.6 : un point n'a qu'un conteneur. Si c'est une journee, on y va ; sinon
+  // on reste dans la banque (l'etape de jambe se voit depuis le trajet concerné).
   let targetDay = null;
 
-  if (type === 'spot') {
-    Object.keys(appState.dailyItineraries).forEach(d => {
-      if (appState.dailyItineraries[d] && appState.dailyItineraries[d].includes(id)) {
-        targetDay = parseInt(d);
-      }
-    });
-
-    if (targetDay !== null) {
-      appState.currentSelectedDay = targetDay;
-      switchLeftTab('planning');
-    } else {
-      switchLeftTab('allspots');
-    }
-  } else if (type === 'bonplan') {
-    Object.keys(appState.dailyBonsPlans).forEach(d => {
-      if (appState.dailyBonsPlans[d] && appState.dailyBonsPlans[d].includes(id)) {
-        targetDay = parseInt(d);
-      }
-    });
+  if (type === 'spot' || type === 'bonplan') {
+    const item = findItem(type, id);
+    const cid = cidOfItem(item);
+    if (cid && isDayCid(cid)) targetDay = dayFromCid(cid);
 
     if (targetDay !== null) {
       appState.currentSelectedDay = targetDay;
