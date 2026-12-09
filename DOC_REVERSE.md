@@ -227,3 +227,293 @@ petit écran.
 - `node --check` sur les 5 fichiers JS : OK. À valider visuellement : thème sombre, mode
   focus carte, voyage long (scroll horizontal + atterrissage sur le jour actif), export PDF
   (sans impact : `@media print` masque tout sauf `#roadbookModal`, `pvi.css:127-137`).
+
+---
+
+## 9. Chantier v2.6 — `attach` comme seule représentation (option B : remplacement total)
+
+### 9.1 Contrat de schéma retenu
+
+```
+spots[i].attach / bonsPlans[i].attach =
+  { kind: 'day'|'transit', ref: cid, leg: transitId|null, seq: Number, orphan?: true }
+    ref : conteneur canonique — 'day:3' ou identifiant de trajet ('transit_z1_z2')
+    leg : trajet de rattachement (remappé par POSITION de jambe) — null pour une journée
+    seq : position dans la tournée (sinon ordre de déclaration dans spots[] / bonsPlans[])
+    orphan : trajet visé inexistant -> constat réparable, jamais effacé (leçon ARC-19)
+attach === null  <=>  point libre (il reste dans la banque)
+```
+
+Champs **supprimés** : `spots[].target`, `bonsPlans[].target`, `dailyItineraries`,
+`dailyBonsPlans`, `transitSpotOrder`. Persistance : `DB_VERSION` 1 -> 2 ; la migration
+s'exécute **dans** la transaction `versionchange` de `openGeoVoyageDb()` (jamais de second
+`indexedDB.open()`), copie de sécurité sous `mainState.v1.bak`, empreinte de conversion dans
+`state.migration.legacy`.
+
+Règle « une relation à la fois » appliquée à la conversion : double affectation v1 (`target`
+**et** table journalière) => **le trajet gagne**, conflit consigné dans `report.details[]`
+(`kind:'double-affectation'`) ; deux présences journalières => journée du secteur le plus
+proche ; cible de trajet morte => **conservée** et marquée `orphan:true`.
+
+### 9.2 Primitives (state.js) — toute écriture du rattachement passe par là
+
+`setAttachment(itemType,id,cid)` (seule écriture ; refuse un conteneur inexistant ; renumérote
+les deux conteneurs touchés) · `removeAttachment` · `moveAttachment` ·
+`toggleAttachmentContainer` · `getContainerSequence` / `getContainerItemIds` /
+`resequenceContainer` · `getLegsForDay` / `getDayTour` · `dayCid` / `dayFromCid` /
+`attachmentFromCid` / `cidOfItem` / `isItemAttached` / `forEachItem` / `findItem` ·
+`distanceToSegmentKm` · `getTransitEnds` (unique résolution des extrémités d'un trajet) ·
+`getLegDetourKm` · `transitLabel` / `getContainerLabel` / `attachLabel` · `getLegPosition` /
+`legPositionsSnapshot` / `remapAttachmentsByLegPosition` · `scanCoherenceIssues`
+(`COHERENCE.LEG_OFF_TRACK_KM = 60`) · `nearestLegForItem` · `getZoneForDay` · `normalizeState`
+/ `normalizeAttachments` / `migrateStateV1ToV2` / `hasLegacyAttachments` /
+`summarizeMigrationReport` / `consumeMigrationReport` · `showAppFeedback` / `hideAppFeedback` /
+`reportLegRemap`.
+
+`getTransits()` expose en plus `label` (libellé normalisé « Trajet X → Y ») et `leg` (position
+de jambe) ; un trajet personnalisé dépourvu de `day` reçoit `day: null` (en v2.4, `undefined`
+le rendait invisible des vues par jour). `getZoneComputedDates`, `getTotalDays`, `getTransits`,
+`getZoneAnchorPoint`, `calculateTransitDistances`, `calculateDayRoute` acceptent désormais un
+état optionnel : les helpers lisent l'état passé, plus seulement le global.
+
+### 9.3 Porté et vérifié
+
+- **state.js** — contrat complet. `node tests/test_v26_state.js` : **27/27** (schéma de départ,
+  conversion v1->v2, idempotence, écriture unique, tournée du jour, remap par position de
+  jambe, constats de cohérence + réparation, libellés).
+- **modals.js** — `renderModalAttachment()` : le modal Point/Bon Plan ne fait plus que **lire**
+  le rattachement (incident FON-054/124 fermé : plus aucun chemin vivant ne lit les champs cachés `spotTarget*`/`bpTarget*`) ;
+  sélecteur unique `openAttachPicker` / `renderAttachPicker` / `attachPickerPick` /
+  `applyAttachment` (tri par distance au tracé ou au départ du jour ; groupes « sur le trajet /
+  < 60 km / ailleurs » ; badge « actuel ») ; actions de ligne `attachDetach`, `attachToggle`,
+  `attachMove`, `attachRepairNearest` ; `universalAssign*` / `unassign*` réduits à des
+  délégations ; `saveZone` / `deleteZone` prennent un `legPositionsSnapshot()` **avant**
+  mutation puis `remapAttachmentsByLegPosition()` ; clustering sur `!isItemAttached(s)` ;
+  `importZIP` derrière une porte de version (`schemaVersion` absent => `migrateStateV1ToV2`)
+  avec rapport affiché ; `deleteSpot` / `deleteBonPlan` re-numérotent les tournées orphelines.
+- **map.js** — couleur et icône lues sur `attach.kind` ; popups affichant `attachLabel()`.
+- **pvi.html** — peignes d'auto-complétion et les deux `<select>` « Ajouter un spot / Attacher
+  un bon plan à cette journée » supprimés ; blocs « Rattachement (lecture seule ici) » + bouton
+  `Changer…` dans les deux modales ; `#attachPickerModal` (`#attachPickerTitle`,
+  `#attachPickerSubtitle`, `#attachPickerSearch`, `#attachPickerList`) et `#appFeedbackBar` +
+  `#appFeedbackMessage` ajoutés avant `#coherenceModal`.
+- `node --check` OK sur `state.js`, `map.js`, `modals.js`, `ui.js`.
+
+### 9.4 Harnais de vérification des rendus (`node tests/test_v26_ui.js`)
+
+Les deux harnais sont versionnés dans `tests/` ; chacun réoriente `__dirname` vers la racine du
+dépôt (`test_v26_ui.js` en ligne 19, `test_v26_state.js` via sa constante `ROOT`) pour que les
+lectures de sources restent valides quel que soit le répertoire courant — à conserver si un
+déplacement est fait de nouveau.
+
+`vm.createContext` sur un `globalThis` partagé (les `function`/`let` de script des quatre
+fichiers chargés par `pvi.html` se retrouvent dans le même contexte, portées incluses) avec :
+
+- `document` minimal : nœuds créés à la demande, `innerHTML` conservé en texte, `style` et
+  `dataset` en objets distincts (sinon `Object.assign` écrase l'un par l'autre), vraie
+  remontée `parentNode` pour `closest()`, `classList` branché sur la classe `dark` du stub
+  `<html>` ; `documentElement`/`head`/`body` créés avant l'évaluation des fichiers ;
+- timers **capturés** (`drainTimers`) : le debounce de 500 ms du rendu de cohérence est déclenché,
+  pas attendu ; `fetch` **ne résout jamais** (OSRM et Nominatim neutres) ; `confirm` / `alert`
+  espionnés ; `IntersectionObserver`, `matchMedia`, `canvas` bouchonnés ;
+- `map.js` **non chargé** (il suppose Leaflet) : ses cinq points d'entrée sont neutralisés après
+  l'évaluation de `state.js`, qui déclare déjà `let map` — `var map` dans le même contexte lève
+  `SyntaxError` ;
+- état de test : 3 secteurs, J+0→J+5, deux jambes, **étapes de jambe et points de journée
+  entremêlés** sur J+2 (`getDayTour` renvoie 4 entrées dans l'ordre `attach.seq`), un bon plan
+  sans rattachement, un hébergement par secteur ;
+- rendu forcé en mode concepteur (`travelerMode = false`, `activeTab = 'planning'`) : la vue
+  voyageur est masquée et `display:none` n'existe pas dans le stub.
+
+Groupes : **A** rendus (Planning, banque, cohérence, voyageur) · **B** banque et sélecteur de
+rattachement · **C** vue voyageur + alignement des distances · **D** actions
+(`attachMove` / `attachToggle` / `attachDetach` / `universalAssign*` / `attachPicker*` /
+`locateAndHighlightItem`) · **E** roadbook asynchrone · **F** `saveToLocalStorage` puis
+`onupgradeneeded` (vrai `oldVersion: 1`) et paquet v1 sans empreinte · **G** contrats DOM ·
+**G** contrats DOM · **G2** cohérence branchée (§9.6) · **H** non-régression complète après migration.
+
+Résultats : `node tests/test_v26_state.js` **33/33**, `node tests/test_v26_ui.js` **39/39** (exit 0) à la
+clôture du chantier v2.6 — le harnais UI est depuis passé à **44 cas / 1 178 lignes** (rubriques `E2`, `I`,
+`J` des passes A1, §9.7 et §9.8).
+
+### 9.6 Passe v3 — branchement du moteur de cohérence (constats A24 + A16)
+
+Le moteur `scanCoherenceIssues` (`state.js:821-856`) était écrit et testé mais **aucun écran ne le
+consommait**, et `checkCoherence()` ne tournait qu'en mode concepteur. La passe les branche tous les
+deux, en séparant calcul et rendu dans `ui.js` :
+
+| Élément | Emplacement | Rôle |
+|---|---|---|
+| `coherenceAlerts()` | `ui.js:1621-1683` | les 3 règles historiques, **sans DOM**, retournent `[{type, key, text, actions[]}]` ; termine par `coherenceEngineAlerts(alerts, totalDays)` (`1681`) |
+| `coherenceEngineAlerts(alerts, totalDays)` | `ui.js:1690-1743` | lit `scanCoherenceIssues(appState)` **une fois** (`1691`) et mappe `orphans` (`1693-1709`), `outOfRange` (`1711-1723`), `offTrack` (`1725-1742`) |
+| `coherenceRowClass` / `coherenceSlug` | `ui.js:1745-1753` / `1756-1758` | style d'une ligne (au lieu d'une concaténation de classes), id de bouton stable |
+| `checkCoherence()` | `ui.js:1760-1806` | **rendu pur** : badge (`1763-1767`), liste en `createElement` / `innerText` / `addEventListener` (`1769-1805`), plus aucun `innerHTML` de donnée |
+| appel dans `renderApp()` | `ui.js:383-385` | sorti de la branche `designer` : le badge est juste dans les deux modes |
+
+Décisions prises à l'écriture, à respecter si on étend le panneau :
+
+- **`issues.free` n'est pas une anomalie** : un point non rattaché est un état voulu (banque). Le
+  mapper produirait une alerte par point de la banque. Seuls `orphans`, `outOfRange`, `offTrack`
+  sortent.
+- **Réparation uniquement par les gestes existants** : le bouton appelle `attachRepairNearest`
+  (`modals.js:1532-1541`) → `applyAttachment` → `renderApp()`, qui recompte le badge — aucune écriture
+  manuelle d'`attach` dans `ui.js` (RG-01, single writer). Le bouton n'est proposé que si
+  `nearestLegForItem` renvoie une jambe **différente** de la jambe actuelle ; sinon on offre le
+  sélecteur (`openAttachPicker`).
+- **`outOfRange` propose deux actions** : « Ramener au jour J+n » (le dernier jour du voyage, jamais un
+  jour inventé) et « Rendre libre » ; le voyage peut compter 0 jour, d'où le garde `totalDays > 0`.
+- **Clés stables et uniques** (`orphan-<id>`, `range-<id>`, `offtrack-<id>`) : sans `key`, l'id de bouton
+  `coherence-<anomalie>-<action>` collide et le premier bouton d'une ligne déclencherait l'action d'une
+  autre.
+- Coût : `nearestLegForItem` n'est appelé que pour les lignes déjà signalées, jamais pour toute la
+  banque (sinon le constat A25 empire à chaque rendu).
+
+Vérifications (`tests/test_v26_ui.js:862-921`, rubrique G2, 5 cas) : les trois classes du moteur
+apparaissent avec leurs libellés et leur distance ; chaque ligne porte ≥ 1 action ; un clic sur le
+bouton de l'orphelin appelle `applyAttachment` avec la cible attendue, fait disparaître la ligne et met
+à jour le badge ; le rattachement hors plage est ramené dans le voyage ; le même jeu d'anomalies est
+calculé en mode concepteur et en mode voyageur. Les 34 cas antérieurs restent verts sans modification,
+dont le contrat DOM du panneau (`#alertBadge`, `#coherenceList`).
+
+⚠️ Conséquence documentaire : `ui.js` passe de 2 010 à 2 134 lignes. Les références `ui.js:` de
+`DOC_RETRO_CONCEPTION.md` valaient pour l'état précédent ; la zone cohérence/roadbook a été
+re-vérifiée, les références entre `386` et `1610` portent **+2** (non reprises une à une) — voir
+l'avertissement en tête de ce document.
+
+### 9.5 Deux pièges « fichiers/fonctions vivants » relevés par le harnais
+
+1. **`ui.planning.js` est un orphelin** : `pvi.html:741-750` ne charge que `state.js`, `map.js`,
+   `modals.js`, `ui.js`. Ce fichier écrit encore dans `appState.dailyItineraries`
+   (`ui.planning.js:192`, `:318`, `:348-350`) et n'a donc **aucun** effet à l'exécution. Le
+   harnais vérifie l'absence de structures v1 uniquement sur les scripts **réellement chargés**
+   (une liste codée en dur aurait masqué le problème) ; l'orphelin reste à supprimer ou à migrer
+   séparément.
+2. **Le « peigne » v1 est garé, pas supprimé** (`modals.js:869-965`) : `_v24PeigneSpotSansAppel`,
+   `_v24PeigneBpSansAppel`, `selectSpotTarget`, `selectBpTarget` et leurs ids
+   `spotTargetSearch`/`spotTargetDropdown`/`bpTargetSearch`/`bpTargetDropdown` ne correspondent
+   plus à aucun nœud de `pvi.html`. `filterSpotTargetOptions` / `filterBpTargetOptions` sont
+   conservés comme **shims** vers `openAttachPicker` ; toute fonction qui les rebrancherait
+   lèverait une exception. Le harnais verrouille cet état : le bloc doit rester
+   auto-contenu (aucune de ces mentions hors du bloc, ni dans `pvi.html`, `ui.js`, `state.js`)
+   et les deux shims doivent continuer à déléguer.
+
+
+### 9.7 Passe A1 — vague 1 : une frontière de confiance dans le code (décembre 2026)
+
+**Point de départ.** L'audit de A1 avait d'abord été chiffré à « 6 lignes à corriger » d'après la
+documentation. En le rejouant sur le code courant, le chiffre est devenu **≈119 interpolations de
+données dans ≈90 gabarits `innerHTML`**, réparties sur `ui.js` (roadbook, vue voyageur, structure,
+planning, banque), `map.js` (cinq popups + cinq icônes) et `modals.js` (modales, sélecteur, dropdown
+d'adresses). La correction a donc été ** sérialisée en vagues** ; cette vague 1 couvre tout ce qui est
+affiché automatiquement, à l'exclusion du code mort et des modales de saisie.
+
+**Ce qui a été posé.**
+
+1. Onze primitives en fin de `state.js` (`1810-1939` au sortir de la vague), par **contexte** et non par champ :
+   `esc` (texte et attribut entre guillemets), `safeHref` (`https:`/`http:`/`mailto:`/`tel:`, contrôle
+   après retrait des espaces de contrôle — `java\tscript:` est refusé), `safeDataImg`
+   (`data:image/…;base64,` seulement), `safeColor` (hexadécimal seulement, sinon repli annoncé),
+   `finiteCoords` / `coordArg` / `coordPair` (deux nombres ou rien), `centerClickAttr` /
+   `rowRevealClickAttr` (attribut `onclick` entier, vide si les coordonnées sont inutilisables),
+   `jsArg` (argument de chaîne d'un gestionnaire en ligne), `safeFileToken` (fragment de nom de fichier) ;
+   `intValue` et `dayIndex` s'ajouteront à la passe d'audit (§9.8) pour les deux valeurs d'état qui
+   n'entraient dans aucun des contextes ci-dessus mais dans un `onclick` numérique ou un sélecteur CSS.
+   Le bloc vit en **fin de fichier** : `state.js` est chargé en premier, ses fonctions sont donc vues des
+   trois autres scripts, et cette position ne décale aucune ancre du document d'analyse.
+2. Les cinq popups de `map.js` deviennent des **nœuds DOM** (`buildMarkerPopup`, `map.js:421-462`).
+   `L.divIcon` reste une chaîne (contrainte Leaflet) mais ne reçoit plus que des constantes internes et
+   deux nombres (`buildMarkerIcon`, `map.js:395-415`) : la surface d'injection disparaît au lieu d'être
+   échappée. `addTripMarker` (`map.js:466-479`) saute le marqueur dont les coordonnées ne sont pas des
+   nombres — un `NaN` importé faisait échouer tout `renderMapMarkers` et vidait la carte sans message
+   (effet de bord de A5, corrigé ici).
+3. Le roadbook (`ui.js:1867-2084`) garde sa chaîne — il est copié tel quel dans la fenêtre d'impression —
+   mais deux fabricants concentrent les décisions : `roadbookUrlLine` (`ui.js:2157-2167`) et
+   `roadbookImageBlock` (`ui.js:2170-2178`). Une URL refusée n'est pas supprimée en silence : la ligne
+   devient « lien masqué (protocole non autorisé) » suivie de l'URL en texte ; une image refusée devient
+   « Image non affichée (source non reconnue) ».
+4. Les rendus automatiques (`renderTravelerUI`, `renderStructureUI`, `renderPlanningUI`,
+   `renderAllSpotsUI`, frise, bandeaux) sont passés au lavage, y compris les trois sites du sélecteur de
+   rattachement de `modals.js` et le dropdown « spot parent ».
+5. `getGoogleMapsUrl` / `getGeoUrl` (`state.js:1136-1137`) ne concatènent plus `lat`/`lng` bruts : ils
+   passent par `coordPair` et **renvoient une chaîne vide** sur coordonnée invalide. Une URL dont
+   l'attribut `href` était construit à partir d'un champ texte pouvait en effet fermer le guillemet et
+   poser un `onmouseover`.
+
+**Le point qui a changé l'approche : `esc()` ne suffit pas dans un gestionnaire en ligne.**
+`onclick="editSpot('${esc(id)}')"` semble protégé. Il ne l'est pas : le parseur HTML **décode** `&#39;`
+en `'` avant de compiler le JavaScript de l'attribut, le guillemet referme donc la chaîne et le reste
+s'exécute. D'où `jsArg()`, qui encode la valeur en JSON puis écrit chaque caractère sensible en séquence
+`\uXXXX` — que seul le moteur JavaScript décode. C'est ce qui a motivé, pour les popups, le passage
+ intégral au `createElement` (même leçon qu'en v3 pour le panneau de cohérence).
+
+**Choix assumés et limites.**
+`readableTextColor()` est maintenant appelé **sur la couleur lavée** et non sur la couleur brute : la
+mesure de contraste porte sur ce qui est réellement affiché. Un marqueur sans coordonnées valides n'est
+plus posé (aucun message à l'écran : à rattacher à A5). `formatMarkdownToHtml` échappe avant de convertir,
+mais `help.html` reste injecté tel quel — fichier livré, même frontière de confiance que `pvi.html` :
+A21 n'est donc que **partiellement** clos. Le code mort (`_v24PeigneSpotSansAppel`,
+`_v24PeigneBpSansAppel`, `ui.planning.js`) garde ses schémas pré-A1 et reste le dernier vecteur de A1
+tant qu'il n'est pas supprimé — la décision de purge (supprimer ou archiver) est laissée ouverte.
+
+**Mesures.** `state.js` 1 809 → 1 939 lignes ; `ui.js` 2 134 → 2 192 ; `map.js` 370 → 479 ;
+`modals.js` 1 848 → 1 863. Occurrences de `onclick=` dans les gabarits : 99 → 47 (les trois fabricants
+de `state.js` portent le reste). Appels aux primitives de lavage : 258. Harnais UI : 939 → 1 149 lignes,
+39 → 44 cas — rubriques `E2` (roadbook), `I` (carte, avec un stub Leaflet qui enregistre popups et
+chaînes d'icônes) et `J` (état hostile rejoué sur tous les rendus). Re-exécutés le 2026-12-09 :
+**77/77 verts** (33 + 44), `node --check` OK sur les quatre fichiers chargés.
+
+**Conséquence documentaire.** Les ancres `ui.js:` au-delà de `1 610` prennent **+3**, celles de la tranche
+`386`–`1 610` entre **+2** et **+5** ; dans `modals.js`, **+8** entre `808` et `1 264` et **+15** au-delà.
+`DOC_RETRO_CONCEPTION.md` a été réaligé sur §1 (tailles), §5 (en-têtes), §7.10, §14, §15, §16, §17, §19,
+§20 ; l'avertissement en tête du document énonce la règle pour les ancres non reprises.
+
+
+### 9.8 Passe A1 — audit de la vague 1 : là où le contrôle ne regardait pas (même jour)
+
+**Intention.** Vérifier que la vague 1 est bien complète, sans repartir des mêmes motifs. Trois balayages
+nouveaux sur les quatre fichiers chargés :
+
+1. les attributs tenus pour « mineurs » — `onchange` (deux `select` de la frise et du sélecteur de
+   rattachement, `input type=color` de la modale zone), `title`, `value`, et les `style="…"` dont la valeur
+   n'est pas une couleur ;
+2. les exutoires HTML moins évidents — `insertAdjacentHTML`, `outerHTML`, `document.write` : **aucune
+   occurrence** dans le projet, `innerHTML` reste le seul puits de chaîne, ce qui simplifie la frontière ;
+3. les nœuds construits en `createElement` puis remplis par un champ d'état sans `esc()` — c'est là que le
+   contrôle avait un angle mort, et non dans le code.
+
+**L'angle mort du harnais.** `makeEl` ne mémorisait les éléments que par leur `id`, et `dumpDom` ne
+parcourait que cette table. Tout gabarit `createElement` qui ne pose pas d'`id` sur ses enfants —
+transparents, ou rattachés à un parent sans `id` — sortait du champ de la rubrique `J`. Le faux DOM retient
+désormais **chaque** nœud créé (`allEls`) et le vidage parcourt l'arbre complet ; le test est plus
+couvrant à données identiques, ce qui est le seul genre de raffinement qui ne peut pas faussement verdir.
+
+**Deux brèches trouvées, et seulement deux.**
+
+- **Libellé de jambe** (`ui.js:1227`, bandeau du Planning) : `transitLabel(transit)` est construit à partir
+  des **noms des extrémités**, donc de données importées, et il était interpolé brut dans une bannière
+  `innerHTML`, alors que tous ses voisins passaient par `esc()`. Le compteur de nuits (`nightCount`)
+  entrait nu dans le même gabarit. Corrigé : `esc(transitLabel(transit))` + `intValue()` côté nuits.
+- **Jour sélectionné** (`appState.currentSelectedDay`) : cette valeur d'état atterrissait dans un
+  `onclick="openAttachPicker(dayCid('…'))"` **et** dans un sélecteur CSS `[data-day="…"]` (`ui.js:353`,
+  `418`, `1307`). Une valeur écrite `'` + `); detachSpotFromDay(99, 'x` refermait le gestionnaire.
+  Corrigé par une primitive dédiée `dayIndex()` (`state.js:1957`) qui renvoie un entier ou `0`, et au
+  passage par le retour aux comparaisons strictes `t.day === curDay` au lieu des `==` tolérants.
+
+**Ce qui s'est révélé faux positif** (à ne pas « corriger » deux fois) : les couleurs passées par
+`safeColor()` dans un `style`, `getGoogleMapsUrl` dont les coordonnées sont lavées en amont, les classes
+CSS issues de ternaires internes au code, les compteurs `for (let day = …)` dans un `data-day`, et les
+`title` déjà portés par `esc()`.
+
+**Mesures.** `state.js` 1 939 → **1 960** lignes, 11 → **13** primitives (`intValue`, `dayIndex`) ;
+`ui.js` **2 192** (trois remplacements en place, aucun décalage) ; appels aux primitives, recomptés avec
+une regex unique sur les quatre fichiers et **définitions déduites** : **251** — le chiffre de 258 annoncé
+en §9.7 comptait aussi les lignes de déclaration. Harnais UI : 1 149 → **1 178** lignes, rubriques `E2`
+`:709`, `I` `:987`, `J` `:1103` ; **44 cas**, dont de nouvelles assertions sur `currentSelectedDay`
+hostile et sur la forme entière de chaque `dayCid` rendu. Re-exécutés le 2026-12-09 : **77/77 verts**
+(33 + 44), `node --check` OK sur les quatre fichiers chargés.
+
+**Leçon.** « Plus aucun `innerHTML` non échappé » ne se prouve pas en relisant les mêmes motifs. Les deux
+trous restants n'étaient pas dans une catégorie oubliée du plan de lavage, mais dans un fichier **oublié du
+contrôle automatique** — l'angle mort était le harnais, pas le code. Avant de déclarer une frontière de
+confiance close, demander au test **ce qu'il ne voit pas**.
+

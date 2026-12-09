@@ -198,7 +198,7 @@ function openHotelModal(hotelId = null) {
   if (zoneSelect) {
     zoneSelect.innerHTML = '<option value="" disabled selected>-- Choisir une zone obligatoirement --</option>';
     appState.zones.forEach(z => {
-      zoneSelect.innerHTML += `<option value="${z.id}">${z.name}</option>`;
+      zoneSelect.innerHTML += `<option value="${esc(z.id)}">${esc(z.name)}</option>`;
     });
   }
 
@@ -805,8 +805,16 @@ async function openHelpModal() {
   }
 }
 
+/**
+ * Markdown de bas niveau, utilisé pour le guide affiché dans le modal Aide.
+ * L'échappement se fait AVANT les remplacements : le convertisseur ne peut plus
+ * recopier une balise présente dans le texte source (constat A21). Le fichier
+ * `help.html` du dépôt, lui, reste injecté tel quel — c'est un fichier livré, à la
+ * même frontière de confiance que `pvi.html`, et non une donnée importée : A21
+ * n'est donc fermé que pour la branche Markdown.
+ */
 function formatMarkdownToHtml(md) {
-  return md
+  return esc(String(md == null ? '' : md))
     .replace(/^### (.*$)/gim, '<h3 class="text-base font-bold text-slate-900 dark:text-white mt-4 mb-2">$1</h3>')
     .replace(/^## (.*$)/gim, '<h2 class="text-lg font-bold text-indigo-600 dark:text-indigo-400 mt-6 mb-3 border-b border-slate-200 dark:border-slate-800 pb-1">$1</h2>')
     .replace(/^# (.*$)/gim, '<h1 class="text-xl font-extrabold text-slate-900 dark:text-white mt-4 mb-4">$1</h1>')
@@ -846,8 +854,8 @@ function filterSpotParentOptions() {
     candidates.forEach(s => {
       const dist = haversineDistanceKm(currentLat, currentLng, s.lat, s.lng);
       dropdown.innerHTML += `
-        <div class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center" onclick="selectSpotParent('${s.id}', '${s.name.replace(/'/g, "\'")}')">
-          <span class="font-semibold text-slate-800 dark:text-slate-200">${s.name}</span>
+        <div class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center" onclick="selectSpotParent(${jsArg(s.id)}, ${jsArg(s.name)})">
+          <span class="font-semibold text-slate-800 dark:text-slate-200">${esc(s.name)}</span>
           <span class="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">${dist.toFixed(1)} km</span>
         </div>
       `;
@@ -1261,6 +1269,13 @@ function applyEndpointAddress(name, lat, lng) {
 // 7bis. SÉLECTEUR DE RATTACHEMENT UNIQUE (v2.6) — 2 entrées, 1 modale, 1 écriture
 // ==========================================
 
+/**
+ * Échappement pour les libellés du sélecteur de rattachement : nœuds de texte et
+ * valeurs d'attribut uniquement. `state.js:esc()` fait la même chose et sert de
+ * point d'entrée aux trois scripts ; les usages existants restent ici pour ne pas
+ * faire bouger les 15 appels du module. Pour un argument de gestionnaire en ligne
+ * (`onclick="fn(...)"`), ce n'est PAS suffisant : utiliser `jsArg()`.
+ */
 function escAttachHtml(text) {
   return String(text == null ? '' : text).replace(/[&<>"']/g, c => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -1380,7 +1395,7 @@ function renderAttachPicker() {
     if (legs.length) {
       rows.push(groupTitle('Trajets'));
       legs.forEach(t => rows.push(attachPickerRow({
-        fn: `attachPickerPick('${t.id}')`, ico: 'fa-van-shuttle',
+        fn: 'attachPickerPick(' + jsArg(t.id) + ')', ico: 'fa-van-shuttle',
         cls: 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300',
         title: escAttachHtml(t.label || t.name),
         sub: 'Jour J+' + (t.day === null || t.day === undefined ? '?' : t.day)
@@ -1399,7 +1414,7 @@ function renderAttachPicker() {
     if (dayRows.length) {
       rows.push(groupTitle('Journées'));
       dayRows.forEach(entry => rows.push(attachPickerRow({
-        fn: `attachPickerPick('${dayCid(entry.d)}')`, ico: 'fa-calendar-day',
+        fn: 'attachPickerPick(' + jsArg(dayCid(entry.d)) + ')', ico: 'fa-calendar-day',
         cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
         title: 'Journée du ' + escAttachHtml(deltaToDateStr(entry.d)) + ' (J+' + entry.d + ')',
         sub: escAttachHtml(entry.zone ? entry.zone.name : 'Hors secteur'),
@@ -1435,7 +1450,7 @@ function renderAttachPicker() {
     if (!list.length) return;
     rows.push(groupTitle(title + ' (' + list.length + ')'));
     list.forEach(c => rows.push(attachPickerRow({
-      fn: `attachPickerPick('${c.type}|${c.item.id}', 1)`,
+      fn: 'attachPickerPick(' + jsArg(c.type + '|' + c.item.id) + ', 1)',
       ico: c.type === ITEM_TYPE.BONPLAN ? 'fa-lightbulb' : 'fa-location-dot',
       cls: c.type === ITEM_TYPE.BONPLAN
         ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
@@ -1625,7 +1640,7 @@ async function exportZIP() {
 
   exportData.spots.forEach(s => {
     if (s.imageBase64) {
-      const filename = `spot_${s.id}.jpg`;
+      const filename = `spot_${safeFileToken(s.id)}.jpg`;
       const base64Data = s.imageBase64.replace(/^data:image\/(png|jpg|jpeg);base64,/, '');
       imagesFolder.file(filename, base64Data, { base64: true });
       s.imagePath = `images/${filename}`;

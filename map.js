@@ -9,33 +9,37 @@ function renderMapMarkers() {
   mapMarkers = [];
   if (routePolyline) { map.removeLayer(routePolyline); routePolyline = null; }
 
+  // Les quatre blocs ci-dessous ne manipulent plus de chaîne HTML : `addTripMarker`
+  // construit l'icône, valide les coordonnées et monte la popup en DOM (constat A1).
   if (appState.departurePoint) {
-    const m = L.marker([appState.departurePoint.lat, appState.departurePoint.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-emerald-700 cursor-pointer" style="width:28px;height:28px;" onclick="centerMapOnCoords(${appState.departurePoint.lat}, ${appState.departurePoint.lng})"><i class="fa-solid fa-flag-checkered text-xs"></i></div>`, iconSize: [28, 28], iconAnchor: [14, 14] })
-    }).addTo(map);
-    m.bindPopup(`<b>Départ :</b> ${appState.departurePoint.name}<br><button onclick="locateAndHighlightItem('endpoint', 'departure')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
-    mapMarkers.push(m);
+    addTripMarker(appState.departurePoint.lat, appState.departurePoint.lng, {
+      size: 28, classes: 'bg-emerald-700', glyph: 'fa-flag-checkered',
+      title: 'Départ : ' + appState.departurePoint.name,
+      locate: { kind: 'endpoint', id: 'departure' }
+    });
   }
 
   if (appState.arrivalPoint) {
-    const m = L.marker([appState.arrivalPoint.lat, appState.arrivalPoint.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-blue-700 cursor-pointer" style="width:28px;height:28px;" onclick="centerMapOnCoords(${appState.arrivalPoint.lat}, ${appState.arrivalPoint.lng})"><i class="fa-solid fa-house-flag text-xs"></i></div>`, iconSize: [28, 28], iconAnchor: [14, 14] })
-    }).addTo(map);
-    m.bindPopup(`<b>Arrivée :</b> ${appState.arrivalPoint.name}<br><button onclick="locateAndHighlightItem('endpoint', 'arrival')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
-    mapMarkers.push(m);
+    addTripMarker(appState.arrivalPoint.lat, appState.arrivalPoint.lng, {
+      size: 28, classes: 'bg-blue-700', glyph: 'fa-house-flag',
+      title: 'Arrivée : ' + appState.arrivalPoint.name,
+      locate: { kind: 'endpoint', id: 'arrival' }
+    });
   }
 
   appState.hotels.forEach(h => {
     const parentZone = appState.zones.find(z => z.id === h.zoneId);
-    const zoneColor = (parentZone && parentZone.color) ? parentZone.color : '#3b82f6';
-    const m = L.marker([h.lat, h.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker cursor-pointer" style="width:28px;height:28px;background:${zoneColor};" onclick="centerMapOnCoords(${h.lat}, ${h.lng})"><i class="fa-solid fa-hotel text-xs"></i></div>`, iconSize: [28, 28], iconAnchor: [14, 14] })
-    }).addTo(map);
-    m.bindPopup(`<b>${h.name}</b>${parentZone ? '<br><span class="text-xs" style="color:' + zoneColor + '">Zone : ' + parentZone.name + '</span>' : ''}<br><span class="text-xs text-slate-500">${h.desc || ''}</span><br><button onclick="locateAndHighlightItem('hotel', '${h.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
-    mapMarkers.push(m);
+    const zoneColor = safeColor(parentZone && parentZone.color, '#3b82f6');
+    const marker = addTripMarker(h.lat, h.lng, {
+      size: 28, background: zoneColor, glyph: 'fa-hotel',
+      title: h.name,
+      tag: parentZone ? { text: 'Zone : ' + parentZone.name, color: zoneColor } : null,
+      lines: [h.desc || ''],
+      locate: { kind: 'hotel', id: h.id }
+    });
 
-    if (h.radiusKm) {
-      const circle = L.circle([h.lat, h.lng], { radius: h.radiusKm * 1000, color: zoneColor, fillColor: zoneColor, fillOpacity: 0.1, weight: 1 }).addTo(map);
+    if (marker && h.radiusKm) {
+      const circle = L.circle([Number(h.lat), Number(h.lng)], { radius: h.radiusKm * 1000, color: zoneColor, fillColor: zoneColor, fillOpacity: 0.1, weight: 1 }).addTo(map);
       mapMarkers.push(circle);
     }
   });
@@ -43,20 +47,26 @@ function renderMapMarkers() {
   appState.spots.forEach(s => {
     const isSub = !!s.parentId;
     const onLeg = !!(s.attach && s.attach.kind === 'transit');
-    const m = L.marker([s.lat, s.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker ${isSub ? 'bg-indigo-600' : (onLeg ? 'bg-amber-600' : 'bg-emerald-500')} cursor-pointer" style="width:26px;height:26px;" onclick="centerMapOnCoords(${s.lat}, ${s.lng})"><i class="fa-solid ${isSub ? 'fa-turn-up rotate-90' : (onLeg ? 'fa-van-shuttle' : 'fa-location-dot')} text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
-    }).addTo(map);
-    m.bindPopup(`<b>Spot : ${s.name}</b> ${isSub ? '<br><span class="text-xs text-indigo-400">(Sous-spot)</span>' : ''}<br><span class="text-[11px] text-slate-500">${attachLabel(s.attach)}</span><br><span class="text-xs text-slate-500">${s.desc || ''}</span><br><button onclick="locateAndHighlightItem('spot', '${s.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
-    mapMarkers.push(m);
+    addTripMarker(s.lat, s.lng, {
+      size: 26,
+      classes: isSub ? 'bg-indigo-600' : (onLeg ? 'bg-amber-600' : 'bg-emerald-500'),
+      glyph: isSub ? 'fa-turn-up rotate-90' : (onLeg ? 'fa-van-shuttle' : 'fa-location-dot'),
+      title: 'Spot : ' + s.name,
+      tag: isSub ? { text: '(Sous-spot)', color: '#818cf8' } : null,
+      lines: [attachLabel(s.attach), s.desc || ''],
+      locate: { kind: 'spot', id: s.id }
+    });
   });
 
   appState.bonsPlans.forEach(bp => {
     const onLeg = !!(bp.attach && bp.attach.kind === 'transit');
-    const m = L.marker([bp.lat, bp.lng], {
-      icon: L.divIcon({ className: 'custom-div-icon', html: `<div class="custom-leaflet-marker bg-amber-500 text-slate-950 cursor-pointer" style="width:26px;height:26px;${onLeg ? 'outline:2px solid #b45309;outline-offset:-2px;' : ''}" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})"><i class="fa-solid fa-lightbulb text-xs"></i></div>`, iconSize: [26, 26], iconAnchor: [13, 13] })
-    }).addTo(map);
-    m.bindPopup(`<b>Bon Plan : ${bp.title}</b> (${bp.category})<br><span class="text-[11px] text-slate-500">${attachLabel(bp.attach)}</span><br><button onclick="locateAndHighlightItem('bonplan', '${bp.id}')" class="mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded">Localiser dans la liste</button>`);
-    mapMarkers.push(m);
+    addTripMarker(bp.lat, bp.lng, {
+      size: 26, classes: 'bg-amber-500 text-slate-950', glyph: 'fa-lightbulb',
+      outline: onLeg ? 'outline:2px solid #b45309;outline-offset:-2px' : '',
+      title: 'Bon Plan : ' + bp.title + ' (' + bp.category + ')',
+      lines: [attachLabel(bp.attach)],
+      locate: { kind: 'bonplan', id: bp.id }
+    });
   });
 
   let allTripCoords = [];
@@ -368,3 +378,102 @@ function quickAdd(type, lat, lng, name = '', desc = '') {
     console.error('[quickAdd] Unknown type:', type);
   }
 }
+
+/* ==========================================================================
+   MARQUEURS — construction sans chaîne HTML (constat A1, vague 1)
+
+   Trois fabricants, une seule règle : rien de ce qui sort de l'état ne passe par
+   une chaîne HTML. `L.divIcon` est la seule contrainte Leaflet qui impose une
+   chaîne ; elle ne reçoit que des constantes internes et deux nombres formatés.
+   ========================================================================== */
+
+/**
+ * Icône de marqueur. `classes`, `background`, `outline`, `glyph` et `size` sont
+ * choisis par l'appelant dans le code : aucune donnée utilisateur n'entre ici.
+ * Le `onclick` ne reçoit que `coordArg()`, donc deux nombres au format fixe.
+ */
+function buildMarkerIcon(options) {
+  const size = options.size || 28;
+  const classes = ['custom-leaflet-marker'];
+  if (options.classes) classes.push(options.classes);
+  classes.push('cursor-pointer');
+
+  const styles = ['width:' + size + 'px', 'height:' + size + 'px'];
+  if (options.background) styles.push('background:' + safeColor(options.background, '#3b82f6'));
+  if (options.outline) styles.push(options.outline);
+
+  const click = centerClickAttr(options.lat, options.lng);
+
+  return L.divIcon({
+    className: 'custom-div-icon',
+    html: '<div class="' + classes.join(' ') + '" style="' + styles.join(';') + ';"' + click + '>'
+        + '<i class="fa-solid ' + (options.glyph || 'fa-location-dot') + ' text-xs"></i></div>',
+    iconSize: [size, size],
+    iconAnchor: [Math.round(size / 2), Math.round(size / 2)]
+  });
+}
+
+/**
+ * Popup d'un marqueur, en nœud DOM : `L.Marker.bindPopup` accepte un element,
+ * ce qui supprime d'un coup l'évasion possible par l'identifiant du bouton
+ * « Localiser dans la liste » (`&#39;` est décodé avant compilation du JS).
+ */
+function buildMarkerPopup(options) {
+  const box = document.createElement('div');
+  box.className = 'text-xs space-y-1';
+
+  const title = document.createElement('b');
+  title.textContent = options.title || '';
+  box.appendChild(title);
+
+  if (options.tag && options.tag.text) {
+    const tag = document.createElement('span');
+    tag.className = 'block text-xs';
+    tag.style.color = safeColor(options.tag.color, '#64748b');
+    tag.textContent = options.tag.text;
+    box.appendChild(tag);
+  }
+
+  (options.lines || []).forEach(line => {
+    if (!line) return;
+    const span = document.createElement('span');
+    span.className = 'block text-[11px] text-slate-500';
+    span.textContent = line;
+    box.appendChild(span);
+  });
+
+  if (options.locate) {
+    const kind = options.locate.kind;
+    const id = options.locate.id;
+    const button = document.createElement('button');
+    button.className = 'mt-2 text-xs bg-indigo-600 text-white px-2.5 py-1 rounded';
+    button.textContent = 'Localiser dans la liste';
+    button.addEventListener('click', () => {
+      if (typeof locateAndHighlightItem === 'function') locateAndHighlightItem(kind, id);
+    });
+    box.appendChild(button);
+  }
+
+  return box;
+}
+
+/**
+ * Marqueur + icône + popup. Retourne `null` et ne pose rien quand les
+ * coordonnées sont illisibles : un `NaN` importé faisait échouer toute la
+ * fonction `renderMapMarkers` et la carte se vidait sans message (A5, effet de
+ * bord corrigé ici).
+ */
+function addTripMarker(lat, lng, options) {
+  const coords = finiteCoords(lat, lng);
+  if (!coords) return null;
+  const marker = L.marker([coords.lat, coords.lng], {
+    icon: buildMarkerIcon({
+      size: options.size, classes: options.classes, background: options.background,
+      outline: options.outline, glyph: options.glyph, lat: coords.lat, lng: coords.lng
+    })
+  }).addTo(map);
+  marker.bindPopup(buildMarkerPopup(options));
+  mapMarkers.push(marker);
+  return marker;
+}
+

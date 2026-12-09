@@ -1133,8 +1133,8 @@ function deltaE76(labA, labB) {
   );
 }
 
-function getGoogleMapsUrl(lat, lng) { return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`; }
-function getGeoUrl(lat, lng) { return `geo:${lat},${lng}?q=${lat},${lng}`; }
+function getGoogleMapsUrl(lat, lng) { const q = coordPair(lat, lng); return q ? 'https://www.google.com/maps/search/?api=1&query=' + q : ''; }
+function getGeoUrl(lat, lng) { const q = coordPair(lat, lng); return q ? 'geo:' + q + '?q=' + q : ''; }
 
 /* ==========================================================================
    PALETTE DE COULEURS DES ZONES — générateur déterministe
@@ -1403,7 +1403,7 @@ function getZoneComputedDates(state) {
     const hotel = appState.hotels.find(h => h.zoneId === zone.id);
     const rawNights = hotel ? (parseInt(hotel.nights) || 0) : 0;
     
-    // === Transit de nuit QUI ARRIVE à cette zone (décale le checkin) ===
+    // === Transit de nuit QUI ARRIVE à cette zone (ne décale que la toute première) ===
     let nightTransitArrival = 0;
     if (index === 0) {
       // Transit initial du point de départ vers la première zone
@@ -1437,8 +1437,8 @@ function getZoneComputedDates(state) {
       }
     }
     
-    // Le checkin est décalé par le transit de nuit d'arrivée
-    const checkinDay = currentDay + nightTransitArrival;
+    // Checkin : seul le transit INITIAL décale — un train de nuit inter-zones est déjà compté au départ de la zone précédente (currentDay) ; le recompter ici ferait sauter une journée.
+    const checkinDay = currentDay + (index === 0 ? nightTransitArrival : 0);
     // Le checkout est checkin + nuits d'hôtel (le transit de nuit de départ est ajouté après)
     // IMPORTANT : le transit de nuit ne réduit PAS le nombre de nuits d'hôtel
     const checkoutDay = checkinDay + rawNights;
@@ -1454,7 +1454,7 @@ function getZoneComputedDates(state) {
       nightTransitConsumed: nightTransitArrival + nightTransitDeparture
     };
     
-    // Le currentDay avance de la durée du séjour hôtel + transit de nuit de départ
+    // Le currentDay avance de la durée du séjour hôtel + transit de nuit de départ (compté une seule fois)
     currentDay = checkoutDay + nightTransitDeparture;
   });
   return mapping;
@@ -1807,3 +1807,154 @@ function getSegmentOsrmData(cacheKey, segmentIndex, fallbackDistKm, totalDayFall
     isOsrm: false
   };
 }
+
+/* ==========================================================================
+   LAVAGE DE DONNÉE — frontière d'affichage (constat A1, vague 1)
+
+   Placé en fin de fichier et non près des libellés : `state.js` est chargé en
+   premier (`pvi.html:741`), ses fonctions sont donc acquises aux trois autres
+   scripts quel que soit leur rang, et cette position ne décale aucune ancre de
+   `DOC_RETRO_CONCEPTION.md`.
+
+   Règle de la maison : une donnée issue de l'état (donc d'un `.pvi` importé) ne
+   traverse jamais une chaîne HTML destinée à `innerHTML`. On construit en
+   `createElement` + `textContent` ; `esc` / `safeHref` / `safeDataImg` /
+   `safeColor` ne servent que là où la chaîne est inévitable (gabarit de
+   roadbook, `L.divIcon`).
+   ========================================================================== */
+
+/**
+ * Échappe les cinq caractères qui changent de sens en HTML.
+ *
+ * Réservé aux nœuds de texte et aux valeurs d'attribut entre guillemets. Ne pas
+ * l'employer pour un gestionnaire en ligne : le parseur HTML décode `&#39;`
+ * avant de compiler le JavaScript de l'attribut, l'échappement ne protège donc
+ * pas à cet endroit. Les popups de carte se construisent avec
+ * `buildMarkerPopup` (`map.js`), pas avec une chaîne.
+ */
+function esc(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Les espaces de contrôle sont retirés du texte testé : « java\tscript: » et
+// « javascript : » sont des évasions classiques qu'une comparaison brute laisse passer.
+const SAFE_HREF_RE = /^(?:https?:|mailto:|tel:)/i;
+
+/** URL autorisée dans un `href`, ou `''` si le protocole est refusé (`javascript:`, `data:`, relatif…). */
+function safeHref(url) {
+  if (url === null || url === undefined) return '';
+  const raw = String(url).trim();
+  if (!raw) return '';
+  return SAFE_HREF_RE.test(raw.replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase()) ? raw : '';
+}
+
+/** Seule une image embarquée réellement déclarée comme image peut entrer dans un `src`. */
+function safeDataImg(src) {
+  if (src === null || src === undefined) return '';
+  const raw = String(src).trim();
+  return /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(raw) ? raw : '';
+}
+
+/** Couleur CSS utilisable dans un `style` : les notations hexadécimales de la palette, rien d'autre. */
+function safeColor(color, fallback) {
+  const raw = (color === null || color === undefined) ? '' : String(color).trim();
+  if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw)) return raw;
+  return fallback === undefined ? '#64748b' : fallback;
+}
+
+/** Coordonnées réduites à deux nombres, ou `null` : un `NaN` ne doit atteindre ni Leaflet ni un handler. */
+function finiteCoords(lat, lng) {
+  if (lat === null || lat === undefined || lng === null || lng === undefined) return null;
+  const la = Number(lat);
+  const ln = Number(lng);
+  if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+  return { lat: la, lng: ln };
+}
+
+/** Les deux arguments d'un appel inline, déjà formatés ; `null` si les coordonnées sont inutilisables. */
+function coordArg(lat, lng) {
+  const coords = finiteCoords(lat, lng);
+  return coords ? coords.lat.toFixed(6) + ', ' + coords.lng.toFixed(6) : null;
+}
+
+/** Paire `lat,lng` sans espace : le format attendu par les URL de navigation. */
+function coordPair(lat, lng) {
+  const args = coordArg(lat, lng);
+  return args ? args.replace(', ', ',') : '';
+}
+
+/** Attribut `onclick` de recentrage de carte : vide plutôt qu'un gestionnaire cassé ou détournable. */
+function centerClickAttr(lat, lng, stop) {
+  const args = coordArg(lat, lng);
+  if (!args) return '';
+  return ' onclick="' + (stop ? 'event.stopPropagation();' : '') + 'centerMapOnCoords(' + args + ')"';
+}
+
+/** Attribut `onclick` d'une ligne de liste : aller au jour, ouvrir Planning, puis recentrer. */
+function rowRevealClickAttr(day, lat, lng) {
+  const parts = [];
+  const d = Number(day);
+  if (Number.isFinite(d)) parts.push('jumpToDay(' + d + ')', "switchLeftTab('planning')");
+  const args = coordArg(lat, lng);
+  if (args) parts.push('centerMapOnCoords(' + args + ')');
+  return parts.length ? ' onclick="' + parts.join(';') + '"' : '';
+}
+
+/**
+ * Littéral de chaîne JavaScript prêt à poser dans un gestionnaire en ligne :
+ * `onclick="editSpot(${jsArg(s.id)})"`.
+ *
+ * `esc()` ne suffit pas à cette place : le décodage des entités HTML précède la
+ * compilation du JavaScript de l'attribut, donc `&#39;` redevient un guillemet
+ * simple avant l'exécution — c'est le contournement décrit au constat A1. La
+ * valeur est encodée en JSON, puis chaque caractère significatif est écrit en
+ * séquence `\uXXXX` que seul le moteur JavaScript décode. Le passage final par
+ * `esc()` ne concerne plus que les guillemets de l'attribut.
+ */
+function jsArg(value) {
+  const raw = (value === null || value === undefined) ? '' : String(value);
+  return esc(JSON.stringify(raw)
+    .replace(/&/g, '\\u0026')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/'/g, '\\u0027')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029'));
+}
+
+/**
+ * Fragment de nom de fichier dérivé d'un identifiant importé : un `.pvi` malveillant
+ * ne doit pas pouvoir faire écrire `../../` dans l'archive ZIP produite à l'export.
+ */
+function safeFileToken(value) {
+  const raw = String(value === null || value === undefined ? '' : value);
+  return raw.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '_') || '_';
+}
+
+/**
+ * Entier fini issu d'une valeur d'état : texte vide, `NaN` ou chaîne non numérique
+ * retombent sur `fallback`. Servir un nombre, jamais la valeur brute, dès qu'elle
+ * doit entrer dans un gabarit HTML.
+ */
+function intValue(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+
+/**
+ * Index de jour (delta entier) lu dans l'état : `currentSelectedDay` peut venir
+ * d'un `.pvi` importé et se retrouve à la fois dans un gestionnaire en ligne
+ * (`onclick="openAttachPicker(dayCid(…))"`) et dans un sélecteur CSS
+ * (`[data-day="…"]`). Un entier fini règle les deux, et rétablit au passage les
+ * comparaisons strictes `transit.day === curDay` qu'une chaîne faisait échouer.
+ */
+function dayIndex(value) {
+  return intValue(value, 0);
+}
+

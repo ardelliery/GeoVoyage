@@ -350,7 +350,7 @@ function renderTimelineHeader() {
   // La frise étant désormais collante, on garde le jour actif dans le champ
   // visible (recentrage seulement si la pastille est hors champ, pour ne jamais
   // contrarier un scroll horizontal manuel).
-  const selectedBtn = container.querySelector(`[data-day="${appState.currentSelectedDay}"]`);
+  const selectedBtn = container.querySelector(`[data-day="${dayIndex(appState.currentSelectedDay)}"]`);
   if (selectedBtn) {
     const visibleLeft = container.scrollLeft;
     const visibleRight = visibleLeft + container.clientWidth;
@@ -379,8 +379,10 @@ function renderApp() {
     renderPlanningUI();
     renderAllSpotsUI();
     renderMapMarkers();
-    checkCoherence();
   }
+  // EF-Q-02 / EF-Q-08 (constat A16) : le contrôle de cohérence et son compteur sont les
+  // mêmes dans les deux modes, sinon le badge affiche un chiffre périmé en consultation.
+  checkCoherence();
   saveToLocalStorage();
 }
 
@@ -403,17 +405,17 @@ function renderTransitEndpointsSummary(transit) {
   if (!transit || (!transit.fromPoint && !transit.toPoint)) return '';
   const parts = [];
   if (transit.fromPoint && transit.fromPoint.name) {
-    parts.push(`<span><i class="fa-solid fa-location-dot text-emerald-500 mr-1"></i><strong>De :</strong> ${transit.fromPoint.name}</span>`);
+    parts.push(`<span><i class="fa-solid fa-location-dot text-emerald-500 mr-1"></i><strong>De :</strong> ${esc(transit.fromPoint.name)}</span>`);
   }
   if (transit.toPoint && transit.toPoint.name) {
-    parts.push(`<span><i class="fa-solid fa-flag-checkered text-indigo-500 mr-1"></i><strong>À :</strong> ${transit.toPoint.name}</span>`);
+    parts.push(`<span><i class="fa-solid fa-flag-checkered text-indigo-500 mr-1"></i><strong>À :</strong> ${esc(transit.toPoint.name)}</span>`);
   }
   if (parts.length === 0) return '';
   return `<div class="text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-3 gap-y-1 bg-white/60 dark:bg-slate-900/60 px-2 py-1 rounded border border-slate-200/70 dark:border-slate-800">${parts.join('')}</div>`;
 }
 
 function renderTravelerUI() {
-  const curDay = appState.currentSelectedDay;
+  const curDay = dayIndex(appState.currentSelectedDay);
   const formattedDate = deltaToFormattedDateStr(curDay);
   const shortDate = deltaToShortDateStr(curDay);
 
@@ -454,19 +456,19 @@ function renderTravelerUI() {
       banner.innerHTML = `
         <div class="flex items-center justify-between flex-wrap gap-2">
           <span class="font-bold flex items-center gap-1.5">
-            <span class="text-base">${modeIcon}</span> 🛌 Transport de nuit (${activeTransit.nightCount || 1} nuit(s) à bord)
+            <span class="text-base">${modeIcon}</span> 🛌 Transport de nuit (${esc(activeTransit.nightCount || 1)} nuit(s) à bord)
           </span>
-          <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">${activeTransit.name}</span>
+          <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">${esc(activeTransit.name)}</span>
         </div>
         ${(tCalc.originPoint || tCalc.destPoint) ? `
           <div class="text-xs flex flex-wrap gap-x-4 gap-y-1 text-amber-800 dark:text-amber-200">
-            ${tCalc.originPoint ? `<span><strong>De :</strong> ${tCalc.originPoint.name}</span>` : ''}
-            ${tCalc.destPoint ? `<span><strong>À :</strong> ${tCalc.destPoint.name}</span>` : ''}
+            ${tCalc.originPoint ? `<span><strong>De :</strong> ${esc(tCalc.originPoint.name)}</span>` : ''}
+            ${tCalc.destPoint ? `<span><strong>À :</strong> ${esc(tCalc.destPoint.name)}</span>` : ''}
           </div>` : ''}
         ${activeTransit.desc ? `
           <div class="pt-2 border-t border-amber-300 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-200">
             <i class="fa-solid fa-clipboard-list mr-1.5"></i><strong>Réservation & Infos :</strong>
-            <p class="mt-1 whitespace-pre-line font-mono bg-white/50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-amber-200 dark:border-amber-900/40 text-slate-800 dark:text-slate-200">${activeTransit.desc}</p>
+            <p class="mt-1 whitespace-pre-line font-mono bg-white/50 dark:bg-slate-900/50 p-2.5 rounded-xl border border-amber-200 dark:border-amber-900/40 text-slate-800 dark:text-slate-200">${esc(activeTransit.desc)}</p>
           </div>` : ''}
       `;
     } else if (currentZone) {
@@ -474,27 +476,27 @@ function renderTravelerUI() {
       banner.className = 'p-4 rounded-2xl border text-sm bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800/80 text-indigo-900 dark:text-indigo-200 shadow-md space-y-2';
       banner.innerHTML = `
         <div class="flex items-center justify-between">
-          <span class="font-bold"><i class="fa-solid fa-map-pin text-indigo-600 dark:text-indigo-400 mr-2"></i>Secteur : ${currentZone.name}</span>
+          <span class="font-bold"><i class="fa-solid fa-map-pin text-indigo-600 dark:text-indigo-400 mr-2"></i>Secteur : ${esc(currentZone.name)}</span>
         </div>
         ${activeHotel ? `
           <div class="pt-2 border-t border-indigo-200 dark:border-indigo-900/60 flex items-center justify-between text-xs">
             <div>
-              <i class="fa-solid fa-hotel text-blue-500 dark:text-blue-400 mr-1.5"></i><strong>Hôtel :</strong> ${activeHotel.name}
-              ${activeHotel.desc ? `<div class="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] italic">${activeHotel.desc}</div>` : ''}
+              <i class="fa-solid fa-hotel text-blue-500 dark:text-blue-400 mr-1.5"></i><strong>Hôtel :</strong> ${esc(activeHotel.name)}
+              ${activeHotel.desc ? `<div class="text-slate-600 dark:text-slate-300 mt-0.5 text-[11px] italic">${esc(activeHotel.desc)}</div>` : ''}
             </div>
             <div class="flex space-x-2 shrink-0">
-              <button onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Centrer</button>
-              <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" class="bg-blue-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Maps</a>
+              <button${centerClickAttr(activeHotel.lat, activeHotel.lng)} class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Centrer</button>
+              <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Maps</a>
               <a href="${getGeoUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" class="bg-sky-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">GPS</a>
             </div>
           </div>` : (zoneAnchor ? `
           <div class="pt-2 border-t border-indigo-200 dark:border-indigo-900/60 flex items-center justify-between text-xs">
             <div>
-              <i class="fa-solid fa-location-dot text-indigo-500 mr-1.5"></i><strong>Point de repère secteur :</strong> ${zoneAnchor.name}
+              <i class="fa-solid fa-location-dot text-indigo-500 mr-1.5"></i><strong>Point de repère secteur :</strong> ${esc(zoneAnchor.name)}
             </div>
             <div class="flex space-x-2 shrink-0">
-              <button onclick="centerMapOnCoords(${zoneAnchor.lat}, ${zoneAnchor.lng})" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Centrer</button>
-              <a href="${getGoogleMapsUrl(zoneAnchor.lat, zoneAnchor.lng)}" target="_blank" class="bg-blue-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Maps</a>
+              <button${centerClickAttr(zoneAnchor.lat, zoneAnchor.lng)} class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Centrer</button>
+              <a href="${getGoogleMapsUrl(zoneAnchor.lat, zoneAnchor.lng)}" target="_blank" rel="noopener noreferrer" class="bg-blue-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">Maps</a>
               <a href="${getGeoUrl(zoneAnchor.lat, zoneAnchor.lng)}" target="_blank" class="bg-sky-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold">GPS</a>
             </div>
           </div>` : '')}
@@ -523,20 +525,20 @@ function renderTravelerUI() {
       transitEl.innerHTML = `
         <div class="flex items-center justify-between">
           <span class="text-amber-900 dark:text-amber-200 font-bold text-sm truncate">
-            ${getTransitModeIcon(activeTransit.mode)} ${activeTransit.name}
+            ${getTransitModeIcon(activeTransit.mode)} ${esc(activeTransit.name)}
           </span>
           ${activeTransit.isNightTransit ? '<span class="text-xs bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-bold">🛌 Nuit à bord</span>' : ''}
         </div>
         ${(tCalc.originPoint || tCalc.destPoint) ? `
           <div class="text-xs text-amber-900 dark:text-amber-200 flex flex-wrap gap-x-4 gap-y-1">
-            ${tCalc.originPoint ? `<span><strong>De :</strong> ${tCalc.originPoint.name}</span>` : ''}
-            ${tCalc.destPoint ? `<span><strong>À :</strong> ${tCalc.destPoint.name}</span>` : ''}
+            ${tCalc.originPoint ? `<span><strong>De :</strong> ${esc(tCalc.originPoint.name)}</span>` : ''}
+            ${tCalc.destPoint ? `<span><strong>À :</strong> ${esc(tCalc.destPoint.name)}</span>` : ''}
           </div>` : ''}
-        ${activeTransit.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100 whitespace-pre-line font-mono bg-white/40 dark:bg-slate-900/40 p-2 rounded-xl border border-amber-200/50 dark:border-amber-800/30">${activeTransit.desc}</p>` : ''}
+        ${activeTransit.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100 whitespace-pre-line font-mono bg-white/40 dark:bg-slate-900/40 p-2 rounded-xl border border-amber-200/50 dark:border-amber-800/30">${esc(activeTransit.desc)}</p>` : ''}
         ${tCalc.destPoint ? `
           <div class="flex space-x-2 pt-2 border-t border-amber-200/60 dark:border-amber-800/40">
-            <button onclick="centerMapOnCoords(${tCalc.destPoint.lat}, ${tCalc.destPoint.lng})" class="py-1.5 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Arrivée</button>
-            <a href="${getGoogleMapsUrl(tCalc.destPoint.lat, tCalc.destPoint.lng)}" target="_blank" class="flex-1 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps Arrivée</a>
+            <button${centerClickAttr(tCalc.destPoint.lat, tCalc.destPoint.lng)} class="py-1.5 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Arrivée</button>
+            <a href="${getGoogleMapsUrl(tCalc.destPoint.lat, tCalc.destPoint.lng)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps Arrivée</a>
             <a href="${getGeoUrl(tCalc.destPoint.lat, tCalc.destPoint.lng)}" target="_blank" class="flex-1 py-1.5 bg-sky-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-compass mr-1.5"></i> GPS Arrivée</a>
           </div>` : ''}
       `;
@@ -548,12 +550,12 @@ function renderTravelerUI() {
       hotelEl.className = 'bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-2xl p-4 space-y-2 shadow-sm';
       hotelEl.innerHTML = `
         <div class="flex items-center justify-between">
-          <span class="text-blue-900 dark:text-blue-200 font-bold text-sm truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})"><i class="fa-solid fa-hotel text-blue-500 dark:text-blue-400 mr-2"></i>Hébergement : ${activeHotel.name}</span>
+          <span class="text-blue-900 dark:text-blue-200 font-bold text-sm truncate cursor-pointer hover:underline"${centerClickAttr(activeHotel.lat, activeHotel.lng)}><i class="fa-solid fa-hotel text-blue-500 dark:text-blue-400 mr-2"></i>Hébergement : ${esc(activeHotel.name)}</span>
         </div>
-        ${activeHotel.desc ? `<p class="text-xs text-blue-800 dark:text-blue-100">${activeHotel.desc}</p>` : ''}
+        ${activeHotel.desc ? `<p class="text-xs text-blue-800 dark:text-blue-100">${esc(activeHotel.desc)}</p>` : ''}
         <div class="flex space-x-2 pt-2 border-t border-blue-200 dark:border-blue-900/40">
-          <button onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})" class="py-2 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
-          <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
+          <button${centerClickAttr(activeHotel.lat, activeHotel.lng)} class="py-2 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
+          <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
           <a href="${getGeoUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" class="flex-1 py-2 bg-sky-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-compass mr-1.5"></i> GPS</a>
         </div>
       `;
@@ -579,6 +581,7 @@ function renderTravelerUI() {
           : `+${segDist.toFixed(1)} km`;
       }
 
+      const spotImg = safeDataImg(spot.imageBase64);
       const el = document.createElement('div');
       el.className = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 shadow-sm';
       el.innerHTML = `
@@ -586,17 +589,17 @@ function renderTravelerUI() {
           <div class="flex items-center space-x-2.5 truncate">
             <span class="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
             <div class="truncate">
-              <span class="text-slate-900 dark:text-white font-bold text-sm truncate block cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400" onclick="centerMapOnCoords(${spot.lat}, ${spot.lng})">${spot.name}</span>
-              ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
+              <span class="text-slate-900 dark:text-white font-bold text-sm truncate block cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400"${centerClickAttr(spot.lat, spot.lng)}>${esc(spot.name)}</span>
+              ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${esc(parentSpot.name)}</span>` : ''}
             </div>
           </div>
           <span class="text-xs text-emerald-600 dark:text-emerald-400 font-mono shrink-0">${segmentDisplay}</span>
         </div>
-        ${spot.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300">${spot.desc}</p>` : ''}
-        ${spot.imageBase64 ? `<div><img src="${spot.imageBase64}" class="w-full h-40 object-cover rounded-xl border border-slate-200 dark:border-slate-700"></div>` : ''}
+        ${spot.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300">${esc(spot.desc)}</p>` : ''}
+        ${spotImg ? `<div><img src="${esc(spotImg)}" class="w-full h-40 object-cover rounded-xl border border-slate-200 dark:border-slate-700"></div>` : ''}
         <div class="flex space-x-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <button onclick="centerMapOnCoords(${spot.lat}, ${spot.lng})" class="py-2.5 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
-          <a href="${getGoogleMapsUrl(spot.lat, spot.lng)}" target="_blank" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
+          <button${centerClickAttr(spot.lat, spot.lng)} class="py-2.5 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
+          <a href="${getGoogleMapsUrl(spot.lat, spot.lng)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
           <a href="${getGeoUrl(spot.lat, spot.lng)}" target="_blank" class="flex-1 py-2.5 bg-sky-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-compass mr-1.5"></i> GPS</a>
         </div>
       `;
@@ -609,12 +612,12 @@ function renderTravelerUI() {
       el.className = 'bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/50 rounded-2xl p-4 space-y-2 shadow-sm';
       el.innerHTML = `
         <div class="flex items-center justify-between">
-          <span class="text-amber-900 dark:text-amber-200 font-bold text-sm truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})"><i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 mr-2"></i>${bp.title} (${bp.category})</span>
+          <span class="text-amber-900 dark:text-amber-200 font-bold text-sm truncate cursor-pointer hover:underline"${centerClickAttr(bp.lat, bp.lng)}><i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 mr-2"></i>${esc(bp.title)} (${esc(bp.category)})</span>
         </div>
-        ${bp.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100">${bp.desc}</p>` : ''}
+        ${bp.desc ? `<p class="text-xs text-amber-800 dark:text-amber-100">${esc(bp.desc)}</p>` : ''}
         <div class="flex space-x-2 pt-2 border-t border-amber-200 dark:border-amber-900/40">
-          <button onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})" class="py-2 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
-          <a href="${getGoogleMapsUrl(bp.lat, bp.lng)}" target="_blank" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
+          <button${centerClickAttr(bp.lat, bp.lng)} class="py-2 px-3 bg-indigo-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-crosshairs mr-1"></i> Centrer</button>
+          <a href="${getGoogleMapsUrl(bp.lat, bp.lng)}" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-location-arrow mr-1.5"></i> Maps</a>
           <a href="${getGeoUrl(bp.lat, bp.lng)}" target="_blank" class="flex-1 py-2 bg-sky-600 text-white rounded-xl text-xs font-semibold flex items-center justify-center shadow"><i class="fa-solid fa-compass mr-1.5"></i> GPS</a>
         </div>
       `;
@@ -707,7 +710,7 @@ function renderStructureUI() {
   // === BLOC PAR ZONE ===
   appState.zones.forEach((zone, zoneIdx) => {
     const comp = computedDates[zone.id] || { checkinDay: 0, checkoutDay: 0, nights: 0 };
-    const zoneColor = zone.color || '#6366f1';
+    const zoneColor = safeColor(zone.color, '#6366f1');
 
     const zoneBlock = document.createElement('div');
     zoneBlock.className = 'bg-white dark:bg-slate-950 rounded-xl shadow-sm overflow-hidden';
@@ -718,7 +721,7 @@ function renderStructureUI() {
     zoneHeader.innerHTML = `
       <div class="flex items-center space-x-2">
         <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${zoneColor}"></span>
-        <span class="font-bold text-sm text-slate-800 dark:text-slate-200">${zone.name}</span>
+        <span class="font-bold text-sm text-slate-800 dark:text-slate-200">${esc(zone.name)}</span>
         <span class="text-[11px] text-slate-500 dark:text-slate-400">J+${comp.checkinDay} → J+${comp.checkoutDay}</span>
       </div>
       <span class="text-[11px] text-slate-500 dark:text-slate-400">${comp.nights} nuit${comp.nights > 1 ? 's' : ''}</span>
@@ -804,24 +807,24 @@ function renderStructureUI() {
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-1.5">
                 <span class="text-sm">${getTransitModeIcon(t.mode)}</span>
-                <span class="font-semibold text-xs text-amber-900 dark:text-amber-200">${t.name}</span>
+                <span class="font-semibold text-xs text-amber-900 dark:text-amber-200">${esc(t.name)}</span>
               </div>
               <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">${tDistDisplay}</span>
             </div>
           `;
           if (t.isNightTransit) {
-            tInner += `<div class="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded inline-block"><i class="fa-solid fa-bed mr-1"></i>🛌 Nuit à bord${t.nightCount > 1 ? ' (' + t.nightCount + ' nuits)' : ''}</div>`;
+            tInner += `<div class="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded inline-block"><i class="fa-solid fa-bed mr-1"></i>🛌 Nuit à bord${t.nightCount > 1 ? ' (' + Number(t.nightCount) + ' nuits)' : ''}</div>`;
           }
           if (tCalc.originPoint) {
-            tInner += `<div class="text-[10px] text-slate-600 dark:text-slate-400"><span class="cursor-pointer hover:underline" onclick="event.stopPropagation();centerMapOnCoords(${tCalc.originPoint.lat},${tCalc.originPoint.lng})"><i class="fa-solid fa-circle-dot text-emerald-500"></i> ${tCalc.originPoint.name || 'Départ'}</span> <i class="fa-solid fa-arrow-right text-[9px]"></i> <span class="cursor-pointer hover:underline" onclick="event.stopPropagation();centerMapOnCoords(${tCalc.destPoint ? tCalc.destPoint.lat : tCalc.originPoint.lat},${tCalc.destPoint ? tCalc.destPoint.lng : tCalc.originPoint.lng})"><i class="fa-solid fa-flag-checkered text-blue-500"></i> ${tCalc.destPoint ? tCalc.destPoint.name : 'Arrivée'}</span></div>`;
+            tInner += `<div class="text-[10px] text-slate-600 dark:text-slate-400"><span class="cursor-pointer hover:underline"${centerClickAttr(tCalc.originPoint.lat, tCalc.originPoint.lng, true)}><i class="fa-solid fa-circle-dot text-emerald-500"></i> ${esc(tCalc.originPoint.name || 'Départ')}</span> <i class="fa-solid fa-arrow-right text-[9px]"></i> <span class="cursor-pointer hover:underline"${centerClickAttr(tCalc.destPoint ? tCalc.destPoint.lat : tCalc.originPoint.lat, tCalc.destPoint ? tCalc.destPoint.lng : tCalc.originPoint.lng, true)}><i class="fa-solid fa-flag-checkered text-blue-500"></i> ${esc(tCalc.destPoint ? tCalc.destPoint.name : 'Arrivée')}</span></div>`;
           }
           if (transitSpotIds.length > 0) {
             tInner += transitSpotIds.map((s) => `
               <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-white/60 dark:bg-slate-900/60 rounded border border-slate-200 dark:border-slate-800/40">
-                <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${s.lat},${s.lng})">↳ ${s.name}</span>
+                <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"${rowRevealClickAttr(day, s.lat, s.lng)}>↳ ${esc(s.name)}</span>
                 <div class="flex items-center space-x-0.5">
-                  <button onclick="event.stopPropagation();centerMapOnCoords(${s.lat},${s.lng})" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs text-[10px]"></i></button>
-                  <button onclick="event.stopPropagation();editSpot('${s.id}')" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square text-[10px]"></i></button>
+                  <button${centerClickAttr(s.lat, s.lng, true)} class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs text-[10px]"></i></button>
+                  <button onclick="event.stopPropagation();editSpot(${jsArg(s.id)})" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square text-[10px]"></i></button>
                 </div>
               </div>
             `).join('');
@@ -829,10 +832,10 @@ function renderStructureUI() {
           if (transitBps.length > 0) {
             tInner += transitBps.map((bp) => `
               <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-amber-50/80 dark:bg-amber-950/40 rounded border border-amber-200 dark:border-amber-900/30">
-                <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 text-amber-900 dark:text-amber-200" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${bp.lat},${bp.lng})">💡 ${bp.title}</span>
+                <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 text-amber-900 dark:text-amber-200"${rowRevealClickAttr(day, bp.lat, bp.lng)}>💡 ${esc(bp.title)}</span>
                 <div class="flex items-center space-x-0.5">
-                  <button onclick="event.stopPropagation();centerMapOnCoords(${bp.lat},${bp.lng})" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs text-[10px]"></i></button>
-                  <button onclick="event.stopPropagation();editBonPlan('${bp.id}')" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square text-[10px]"></i></button>
+                  <button${centerClickAttr(bp.lat, bp.lng, true)} class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs text-[10px]"></i></button>
+                  <button onclick="event.stopPropagation();editBonPlan(${jsArg(bp.id)})" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square text-[10px]"></i></button>
                 </div>
               </div>
             `).join('');
@@ -851,18 +854,18 @@ function renderStructureUI() {
         const rawNights = parseInt(activeHotel.nights) || 0;
         hEl.innerHTML = `
           <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:underline" onclick="centerMapOnCoords(${activeHotel.lat},${activeHotel.lng})">
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:underline"${centerClickAttr(activeHotel.lat, activeHotel.lng)}>
               <span class="text-sm">🏨</span>
-              <span class="font-semibold text-xs text-blue-900 dark:text-blue-200">${activeHotel.name}</span>
+              <span class="font-semibold text-xs text-blue-900 dark:text-blue-200">${esc(activeHotel.name)}</span>
               <span class="text-[10px] text-slate-500 dark:text-slate-400">(${rawNights}n)</span>
             </div>
             <div class="flex items-center space-x-0.5">
-              <button onclick="event.stopPropagation();centerMapOnCoords(${activeHotel.lat},${activeHotel.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-              <button onclick="event.stopPropagation();editHotel('${activeHotel.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-              <button onclick="event.stopPropagation();deleteHotel('${activeHotel.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+              <button${centerClickAttr(activeHotel.lat, activeHotel.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+              <button onclick="event.stopPropagation();editHotel(${jsArg(activeHotel.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="event.stopPropagation();deleteHotel(${jsArg(activeHotel.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
-          ${activeHotel.desc ? `<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1 ml-7 italic">${activeHotel.desc}</div>` : ''}
+          ${activeHotel.desc ? `<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1 ml-7 italic">${esc(activeHotel.desc)}</div>` : ''}
         `;
         dayBody.appendChild(hEl);
       }
@@ -876,13 +879,13 @@ function renderStructureUI() {
           <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Spots du jour</div>
           ${daySpots.map((s, idx) => `
             <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-white dark:bg-slate-900/80 rounded border border-slate-200 dark:border-slate-800/60">
-              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${s.lat},${s.lng})">
-                ${idx === 0 ? '📍' : '↳'} ${s.name}
+              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium"${rowRevealClickAttr(day, s.lat, s.lng)}>
+                ${idx === 0 ? '📍' : '↳'} ${esc(s.name)}
               </span>
               <div class="flex items-center space-x-0.5">
-                <button onclick="event.stopPropagation();centerMapOnCoords(${s.lat},${s.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-                <button onclick="event.stopPropagation();editSpot('${s.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="event.stopPropagation();detachSpotFromDay(${day}, '${s.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
+                <button${centerClickAttr(s.lat, s.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+                <button onclick="event.stopPropagation();editSpot(${jsArg(s.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="event.stopPropagation();detachSpotFromDay(${day}, ${jsArg(s.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
               </div>
             </div>
           `).join('')}
@@ -898,13 +901,13 @@ function renderStructureUI() {
           <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wide">Bons plans</div>
           ${dayBps.map((bp) => `
             <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-amber-50 dark:bg-amber-950/20 rounded border border-amber-200 dark:border-amber-900/30">
-              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium text-amber-900 dark:text-amber-200" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${bp.lat},${bp.lng})">
-                💡 ${bp.title} ${bp.category ? `<span class="text-[9px] text-amber-600 dark:text-amber-400">(${bp.category})</span>` : ''}
+              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium text-amber-900 dark:text-amber-200"${rowRevealClickAttr(day, bp.lat, bp.lng)}>
+                💡 ${esc(bp.title)} ${bp.category ? `<span class="text-[9px] text-amber-600 dark:text-amber-400">(${esc(bp.category)})</span>` : ''}
               </span>
               <div class="flex items-center space-x-0.5">
-                <button onclick="event.stopPropagation();centerMapOnCoords(${bp.lat},${bp.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-                <button onclick="event.stopPropagation();editBonPlan('${bp.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="event.stopPropagation();detachBonPlanFromDay(${day}, '${bp.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
+                <button${centerClickAttr(bp.lat, bp.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+                <button onclick="event.stopPropagation();editBonPlan(${jsArg(bp.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="event.stopPropagation();detachBonPlanFromDay(${day}, ${jsArg(bp.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
               </div>
             </div>
           `).join('')}
@@ -1011,16 +1014,16 @@ function renderStructureUI() {
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-1.5">
                 <span class="text-sm">${getTransitModeIcon(t.mode)}</span>
-                <span class="font-semibold text-xs text-amber-900 dark:text-amber-200">${t.name}</span>
+                <span class="font-semibold text-xs text-amber-900 dark:text-amber-200">${esc(t.name)}</span>
               </div>
               <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">${tDistDisplay}</span>
             </div>
           `;
           if (t.isNightTransit) {
-            tInner += `<div class="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded inline-block"><i class="fa-solid fa-bed mr-1"></i>🛌 Nuit à bord${t.nightCount > 1 ? ' (' + t.nightCount + ' nuits)' : ''}</div>`;
+            tInner += `<div class="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-500/10 px-1.5 py-0.5 rounded inline-block"><i class="fa-solid fa-bed mr-1"></i>🛌 Nuit à bord${t.nightCount > 1 ? ' (' + Number(t.nightCount) + ' nuits)' : ''}</div>`;
           }
           if (tCalc.originPoint) {
-            tInner += `<div class="text-[10px] text-slate-600 dark:text-slate-400"><span class="cursor-pointer hover:underline" onclick="event.stopPropagation();centerMapOnCoords(${tCalc.originPoint.lat},${tCalc.originPoint.lng})"><i class="fa-solid fa-circle-dot text-emerald-500"></i> ${tCalc.originPoint.name || 'Départ'}</span> <i class="fa-solid fa-arrow-right text-[9px]"></i> <span class="cursor-pointer hover:underline" onclick="event.stopPropagation();centerMapOnCoords(${tCalc.destPoint ? tCalc.destPoint.lat : tCalc.originPoint.lat},${tCalc.destPoint ? tCalc.destPoint.lng : tCalc.originPoint.lng})"><i class="fa-solid fa-flag-checkered text-blue-500"></i> ${tCalc.destPoint ? tCalc.destPoint.name : 'Arrivée'}</span></div>`;
+            tInner += `<div class="text-[10px] text-slate-600 dark:text-slate-400"><span class="cursor-pointer hover:underline"${centerClickAttr(tCalc.originPoint.lat, tCalc.originPoint.lng, true)}><i class="fa-solid fa-circle-dot text-emerald-500"></i> ${esc(tCalc.originPoint.name || 'Départ')}</span> <i class="fa-solid fa-arrow-right text-[9px]"></i> <span class="cursor-pointer hover:underline"${centerClickAttr(tCalc.destPoint ? tCalc.destPoint.lat : tCalc.originPoint.lat, tCalc.destPoint ? tCalc.destPoint.lng : tCalc.originPoint.lng, true)}><i class="fa-solid fa-flag-checkered text-blue-500"></i> ${esc(tCalc.destPoint ? tCalc.destPoint.name : 'Arrivée')}</span></div>`;
           }
           tEl.innerHTML = tInner;
           dayBody.appendChild(tEl);
@@ -1033,18 +1036,18 @@ function renderStructureUI() {
         const rawNights = parseInt(activeHotel.nights) || 0;
         hEl.innerHTML = `
           <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:underline" onclick="centerMapOnCoords(${activeHotel.lat},${activeHotel.lng})">
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:underline"${centerClickAttr(activeHotel.lat, activeHotel.lng)}>
               <span class="text-sm">🏨</span>
-              <span class="font-semibold text-xs text-blue-900 dark:text-blue-200">${activeHotel.name}</span>
+              <span class="font-semibold text-xs text-blue-900 dark:text-blue-200">${esc(activeHotel.name)}</span>
               <span class="text-[10px] text-slate-500 dark:text-slate-400">(${rawNights}n)</span>
             </div>
             <div class="flex items-center space-x-0.5">
-              <button onclick="event.stopPropagation();centerMapOnCoords(${activeHotel.lat},${activeHotel.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-              <button onclick="event.stopPropagation();editHotel('${activeHotel.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-              <button onclick="event.stopPropagation();deleteHotel('${activeHotel.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+              <button${centerClickAttr(activeHotel.lat, activeHotel.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+              <button onclick="event.stopPropagation();editHotel(${jsArg(activeHotel.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="event.stopPropagation();deleteHotel(${jsArg(activeHotel.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
             </div>
           </div>
-          ${activeHotel.desc ? `<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1 ml-7 italic">${activeHotel.desc}</div>` : ''}
+          ${activeHotel.desc ? `<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-1 ml-7 italic">${esc(activeHotel.desc)}</div>` : ''}
         `;
         dayBody.appendChild(hEl);
       }
@@ -1057,13 +1060,13 @@ function renderStructureUI() {
           <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Spots du jour</div>
           ${daySpots.map((s, idx) => `
             <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-white dark:bg-slate-900/80 rounded border border-slate-200 dark:border-slate-800/60">
-              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${s.lat},${s.lng})">
-                ${idx === 0 ? '📍' : '↳'} ${s.name}
+              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium"${rowRevealClickAttr(day, s.lat, s.lng)}>
+                ${idx === 0 ? '📍' : '↳'} ${esc(s.name)}
               </span>
               <div class="flex items-center space-x-0.5">
-                <button onclick="event.stopPropagation();centerMapOnCoords(${s.lat},${s.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-                <button onclick="event.stopPropagation();editSpot('${s.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="event.stopPropagation();detachSpotFromDay(${day}, '${s.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
+                <button${centerClickAttr(s.lat, s.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+                <button onclick="event.stopPropagation();editSpot(${jsArg(s.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="event.stopPropagation();detachSpotFromDay(${day}, ${jsArg(s.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
               </div>
             </div>
           `).join('')}
@@ -1079,13 +1082,13 @@ function renderStructureUI() {
           <div class="text-[10px] font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wide">Bons plans</div>
           ${dayBps.map((bp) => `
             <div class="flex items-center justify-between text-[11px] py-1 px-2 bg-amber-50 dark:bg-amber-950/20 rounded border border-amber-200 dark:border-amber-900/30">
-              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium text-amber-900 dark:text-amber-200" onclick="jumpToDay(${day});switchLeftTab('planning');centerMapOnCoords(${bp.lat},${bp.lng})">
-                💡 ${bp.title} ${bp.category ? `<span class="text-[9px] text-amber-600 dark:text-amber-400">(${bp.category})</span>` : ''}
+              <span class="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400 font-medium text-amber-900 dark:text-amber-200"${rowRevealClickAttr(day, bp.lat, bp.lng)}>
+                💡 ${esc(bp.title)} ${bp.category ? `<span class="text-[9px] text-amber-600 dark:text-amber-400">(${esc(bp.category)})</span>` : ''}
               </span>
               <div class="flex items-center space-x-0.5">
-                <button onclick="event.stopPropagation();centerMapOnCoords(${bp.lat},${bp.lng})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-                <button onclick="event.stopPropagation();editBonPlan('${bp.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="event.stopPropagation();detachBonPlanFromDay(${day}, '${bp.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
+                <button${centerClickAttr(bp.lat, bp.lng, true)} class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+                <button onclick="event.stopPropagation();editBonPlan(${jsArg(bp.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+                <button onclick="event.stopPropagation();detachBonPlanFromDay(${day}, ${jsArg(bp.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded" title="Détacher"><i class="fa-solid fa-link-slash"></i></button>
               </div>
             </div>
           `).join('')}
@@ -1130,7 +1133,7 @@ function renderStructureUI() {
     appState.zones.forEach((zone, zoneIdx) => {
       const comp = computedDates[zone.id] || { checkinDay: 0, checkoutDay: 0, nights: 0 };
       const zoneHotels = appState.hotels.filter(h => h.zoneId === zone.id);
-      const zoneColor = zone.color || '#6366f1';
+      const zoneColor = safeColor(zone.color, '#6366f1');
       const firstZoneDay = comp.checkinDay;
 
       let outboundTransit = null;
@@ -1154,13 +1157,13 @@ function renderStructureUI() {
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-2 flex-1 cursor-pointer hover:opacity-80 transition" onclick="jumpToDay(${firstZoneDay});switchLeftTab('planning');">
             <span class="w-3 h-3 rounded-full shrink-0" style="background:${zoneColor}"></span>
-            <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200">${zone.name}</span>
+            <span class="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200">${esc(zone.name)}</span>
             <span class="text-[11px] text-slate-500 dark:text-slate-400">J+${comp.checkinDay} -> J+${comp.checkoutDay}</span>
           </div>
           <div class="flex items-center space-x-1 shrink-0">
-            <input type="color" value="${/^#[0-9a-f]{6}$/i.test(zoneColor) ? zoneColor : '#6366f1'}" title="Couleur d'identification de la zone" onclick="event.stopPropagation()" onchange="event.stopPropagation();quickZoneColor('${zone.id}', this.value)" class="w-6 h-6 p-0 rounded cursor-pointer border border-slate-300 dark:border-slate-700 bg-transparent">
-            <button onclick="event.stopPropagation();editZone('${zone.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded transition" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-            <button onclick="event.stopPropagation();deleteZone('${zone.id}')" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+            <input type="color" value="${zoneColor}" title="Couleur d'identification de la zone" onclick="event.stopPropagation()" onchange="event.stopPropagation();quickZoneColor(${jsArg(zone.id)}, this.value)" class="w-6 h-6 p-0 rounded cursor-pointer border border-slate-300 dark:border-slate-700 bg-transparent">
+            <button onclick="event.stopPropagation();editZone(${jsArg(zone.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded transition" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="event.stopPropagation();deleteZone(${jsArg(zone.id)})" class="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
             <button onclick="event.stopPropagation();moveZoneOrder(${zoneIdx}, -1)" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition" title="Monter"><i class="fa-solid fa-caret-up"></i></button>
             <button onclick="event.stopPropagation();moveZoneOrder(${zoneIdx}, 1)" class="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded transition" title="Descendre"><i class="fa-solid fa-caret-down"></i></button>
           </div>
@@ -1171,7 +1174,7 @@ function renderStructureUI() {
       if (zoneHotels.length > 0) {
         zoneCardInner += zoneHotels.map(h => {
           const hNights = parseInt(h.nights) || 0;
-          return `<div class="flex items-center gap-1"><i class="fa-solid fa-hotel text-blue-500"></i> ${h.name} <span class="text-slate-400">(${hNights}n)</span></div>`;
+          return `<div class="flex items-center gap-1"><i class="fa-solid fa-hotel text-blue-500"></i> ${esc(h.name)} <span class="text-slate-400">(${hNights}n)</span></div>`;
         }).join('');
       } else if (comp.nightTransitConsumed > 0) {
         zoneCardInner += `<div class="flex items-center gap-1"><i class="fa-solid fa-bed text-amber-500"></i> Nuit(s) couverte(s) par transport de nuit (${comp.nightTransitConsumed}n)</div>`;
@@ -1180,11 +1183,11 @@ function renderStructureUI() {
       }
 
       if (inboundTransit) {
-        zoneCardInner += `<div class="flex items-center gap-1"><i class="fa-solid fa-route text-amber-500"></i> <- ${inboundTransit.name} ${inboundTransit.isNightTransit ? '🛌' : ''}</div>`;
+        zoneCardInner += `<div class="flex items-center gap-1"><i class="fa-solid fa-route text-amber-500"></i> <- ${esc(inboundTransit.name)} ${inboundTransit.isNightTransit ? '🛌' : ''}</div>`;
       }
 
       if (outboundTransit) {
-        zoneCardInner += `<div class="flex items-center gap-1"><i class="fa-solid fa-route text-amber-500"></i> -> ${outboundTransit.name} ${outboundTransit.isNightTransit ? '🛌' : ''}</div>`;
+        zoneCardInner += `<div class="flex items-center gap-1"><i class="fa-solid fa-route text-amber-500"></i> -> ${esc(outboundTransit.name)} ${outboundTransit.isNightTransit ? '🛌' : ''}</div>`;
       }
 
       zoneCardInner += '</div>';
@@ -1221,14 +1224,14 @@ function transitBannerEl(transit) {
     <div class="flex items-center justify-between gap-2 flex-wrap">
       <div class="flex items-center space-x-2 min-w-0">
         <span class="text-sm shrink-0">${getTransitModeIcon(transit.mode)}</span>
-        <span class="font-semibold text-amber-900 dark:text-amber-200 truncate">${transitLabel(transit)}</span>
-        ${transit.isNightTransit ? `<span class="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full font-bold shrink-0">🛌 Nuit à bord${transit.nightCount > 1 ? ` (${transit.nightCount} nuits)` : ''}</span>` : ''}
+        <span class="font-semibold text-amber-900 dark:text-amber-200 truncate">${esc(transitLabel(transit))}</span>
+        ${transit.isNightTransit ? `<span class="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full font-bold shrink-0">🛌 Nuit à bord${transit.nightCount > 1 ? ` (${Math.max(1, intValue(transit.nightCount, 1))} nuits)` : ''}</span>` : ''}
       </div>
       <div class="flex items-center space-x-1.5 shrink-0">
         <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">${tCalc.totalDist.toFixed(1)} km</span>
         <span class="text-[11px] text-slate-500 dark:text-slate-400" title="Distance ajoutée par le tracé et les étapes">détour +${Math.max(0, tCalc.totalDist - directKm).toFixed(1)} km</span>
-        <button onclick="openAttachPicker('${transit.id}')" class="px-2 py-1 rounded-lg bg-amber-200 dark:bg-amber-800/60 hover:bg-amber-300 dark:hover:bg-amber-700 text-amber-950 dark:text-white font-semibold text-[11px]" title="Ajouter une étape sur ce trajet"><i class="fa-solid fa-plus mr-1"></i>Étape</button>
-        <button onclick="editTransitModal('${transit.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Configurer le trajet"><i class="fa-solid fa-gear"></i></button>
+        <button onclick="openAttachPicker(${jsArg(transit.id)})" class="px-2 py-1 rounded-lg bg-amber-200 dark:bg-amber-800/60 hover:bg-amber-300 dark:hover:bg-amber-700 text-amber-950 dark:text-white font-semibold text-[11px]" title="Ajouter une étape sur ce trajet"><i class="fa-solid fa-plus mr-1"></i>Étape</button>
+        <button onclick="editTransitModal(${jsArg(transit.id)})" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Configurer le trajet"><i class="fa-solid fa-gear"></i></button>
       </div>
     </div>
     ${renderTransitEndpointsSummary(transit)}
@@ -1267,40 +1270,41 @@ function tourRowEl(row, idx, ctx) {
       : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-1 text-xs sm:text-sm shadow-sm');
 
   const titleHtml = isBp
-    ? `<i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>${it.title}${it.category ? ` <span class="text-xs text-amber-600 dark:text-amber-400">(${it.category})</span>` : ''}`
-    : it.name;
+    ? `<i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i>${esc(it.title)}${it.category ? ` <span class="text-xs text-amber-600 dark:text-amber-400">(${esc(it.category)})</span>` : ''}`
+    : esc(it.name);
   const warm = isBp || onLeg;
+  const rowImage = safeDataImg(it.imageBase64);
 
   el.innerHTML = `
     <div class="flex items-center justify-between">
       <div class="flex items-center space-x-2.5 truncate">
-        <span class="w-6 h-6 rounded-full ${warm ? 'bg-amber-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer" onclick="centerMapOnCoords(${it.lat}, ${it.lng})" title="Centrer">${idx + 1}</span>
-        <div class="truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${it.lat}, ${it.lng})">
+        <span class="w-6 h-6 rounded-full ${warm ? 'bg-amber-600' : 'bg-indigo-600'} text-white text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer"${centerClickAttr(it.lat, it.lng)} title="Centrer">${idx + 1}</span>
+        <div class="truncate cursor-pointer hover:underline"${centerClickAttr(it.lat, it.lng)}>
           <span class="${warm ? 'text-amber-900 dark:text-amber-200' : 'text-slate-900 dark:text-slate-200'} font-semibold truncate block">${titleHtml}</span>
-          ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
-          ${onLeg ? `<span class="text-[10px] text-amber-700 dark:text-amber-300 block"><i class="fa-solid fa-route mr-1"></i>étape de ${escAttachHtml(transitLabel(row.transit))}</span>` : ''}
+          ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${esc(parentSpot.name)}</span>` : ''}
+          ${onLeg ? `<span class="text-[10px] text-amber-700 dark:text-amber-300 block"><i class="fa-solid fa-route mr-1"></i>étape de ${esc(transitLabel(row.transit))}</span>` : ''}
         </div>
       </div>
       <div class="flex items-center space-x-1 shrink-0">
-        <button onclick="centerMapOnCoords(${it.lat}, ${it.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-        <a href="${getGoogleMapsUrl(it.lat, it.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-        <button onclick="${isBp ? `editBonPlan('${it.id}')` : `editSpot('${it.id}')`}" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
-        <button onclick="attachMove('${kind}', '${it.id}', -1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Monter dans la tournée"><i class="fa-solid fa-arrow-up text-xs"></i></button>
-        <button onclick="attachMove('${kind}', '${it.id}', 1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Descendre dans la tournée"><i class="fa-solid fa-arrow-down text-xs"></i></button>
-        <button onclick="attachToggle('${kind}', '${it.id}')" class="p-1.5 text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition" title="Basculer du trajet à la tournée du jour et inversement"><i class="fa-solid fa-right-left text-xs"></i></button>
-        <button onclick="attachDetach('${kind}', '${it.id}')" class="p-1.5 text-amber-600 dark:text-amber-400 hover:text-amber-500 transition" title="Retirer de la tournée (rien n'est supprimé du voyage)"><i class="fa-solid fa-link-slash"></i></button>
+        <button${centerClickAttr(it.lat, it.lng)} class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+        <a href="${getGoogleMapsUrl(it.lat, it.lng)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+        <button onclick="${isBp ? 'editBonPlan(' + jsArg(it.id) + ')' : 'editSpot(' + jsArg(it.id) + ')'}" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
+        <button onclick="attachMove(${jsArg(kind)}, ${jsArg(it.id)}, -1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Monter dans la tournée"><i class="fa-solid fa-arrow-up text-xs"></i></button>
+        <button onclick="attachMove(${jsArg(kind)}, ${jsArg(it.id)}, 1)" class="p-1.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition" title="Descendre dans la tournée"><i class="fa-solid fa-arrow-down text-xs"></i></button>
+        <button onclick="attachToggle(${jsArg(kind)}, ${jsArg(it.id)})" class="p-1.5 text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 transition" title="Basculer du trajet à la tournée du jour et inversement"><i class="fa-solid fa-right-left text-xs"></i></button>
+        <button onclick="attachDetach(${jsArg(kind)}, ${jsArg(it.id)})" class="p-1.5 text-amber-600 dark:text-amber-400 hover:text-amber-500 transition" title="Retirer de la tournée (rien n'est supprimé du voyage)"><i class="fa-solid fa-link-slash"></i></button>
       </div>
     </div>
-    ${it.desc ? `<p class="text-xs ${isBp ? 'text-amber-800 dark:text-amber-100' : 'text-slate-600 dark:text-slate-300'} pl-8">${it.desc}</p>` : ''}
-    ${it.url ? `<div class="pl-8 pt-0.5"><a href="${it.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${it.url}</span></a></div>` : ''}
+    ${it.desc ? `<p class="text-xs ${isBp ? 'text-amber-800 dark:text-amber-100' : 'text-slate-600 dark:text-slate-300'} pl-8">${esc(it.desc)}</p>` : ''}
+    ${it.url ? `<div class="pl-8 pt-0.5">${listedUrlLine(it.url)}</div>` : ''}
     <div class="text-xs text-emerald-600 dark:text-emerald-400 font-mono pl-8 pt-0.5">➔ Distance : ${segmentDisplay}</div>
-    ${it.imageBase64 ? `<div class="pl-8 pt-1.5"><img src="${it.imageBase64}" class="w-28 h-20 object-cover rounded-xl border border-slate-300 dark:border-slate-700"></div>` : ''}
+    ${rowImage ? `<div class="pl-8 pt-1.5"><img src="${esc(rowImage)}" class="w-28 h-20 object-cover rounded-xl border border-slate-300 dark:border-slate-700"></div>` : ''}
   `;
   return el;
 }
 
 function renderPlanningUI() {
-  const curDay = appState.currentSelectedDay;
+  const curDay = dayIndex(appState.currentSelectedDay);
   const dateStr = deltaToDateStr(curDay);
 
   const dayLabel = document.getElementById('selectedDayLabel');
@@ -1328,16 +1332,16 @@ function renderPlanningUI() {
       banner.className = 'p-3.5 rounded-xl border text-xs sm:text-sm bg-amber-50 dark:bg-amber-950/45 border-amber-300 dark:border-amber-800/80 text-amber-900 dark:text-amber-200 space-y-2';
       banner.innerHTML = `
         <div class="flex justify-between items-center flex-wrap gap-2">
-          <div><span class="mr-2 text-base">${modeIcon}</span><strong>${t.name} :</strong> Mode : <em>${t.mode || 'Voiture'}</em> • Distance transit : <span class="text-emerald-600 dark:text-emerald-400 font-mono font-bold">${tRouteInfo.isOsrm ? `🚗 ${tRouteInfo.distanceKm.toFixed(1)} km${durStr}` : `${tCalc.totalDist.toFixed(1)} km`}</span>${t.isNightTransit ? ' • <span class="text-amber-500 font-bold">🛌 Nuit à bord</span>' : ''}.</div>
-          <button onclick="editTransitModal('${t.id}')" class="bg-amber-200 dark:bg-amber-800/60 hover:bg-amber-300 dark:hover:bg-amber-700 text-amber-950 dark:text-white px-2.5 py-1 rounded-lg text-xs font-semibold"><i class="fa-solid fa-gear mr-1"></i>Configurer</button>
+          <div><span class="mr-2 text-base">${modeIcon}</span><strong>${esc(t.name)} :</strong> Mode : <em>${esc(t.mode || 'Voiture')}</em> • Distance transit : <span class="text-emerald-600 dark:text-emerald-400 font-mono font-bold">${tRouteInfo.isOsrm ? `🚗 ${tRouteInfo.distanceKm.toFixed(1)} km${durStr}` : `${tCalc.totalDist.toFixed(1)} km`}</span>${t.isNightTransit ? ' • <span class="text-amber-500 font-bold">🛌 Nuit à bord</span>' : ''}.</div>
+          <button onclick="editTransitModal(${jsArg(t.id)})" class="bg-amber-200 dark:bg-amber-800/60 hover:bg-amber-300 dark:hover:bg-amber-700 text-amber-950 dark:text-white px-2.5 py-1 rounded-lg text-xs font-semibold"><i class="fa-solid fa-gear mr-1"></i>Configurer</button>
         </div>
         ${renderTransitEndpointsSummary(t)}
-        ${t.desc ? `<div class="text-xs text-amber-900 dark:text-amber-100 bg-white/50 dark:bg-slate-900/50 p-2 rounded-lg border border-amber-200/70 dark:border-amber-800/40 whitespace-pre-line font-mono">${t.desc}</div>` : ''}
+        ${t.desc ? `<div class="text-xs text-amber-900 dark:text-amber-100 bg-white/50 dark:bg-slate-900/50 p-2 rounded-lg border border-amber-200/70 dark:border-amber-800/40 whitespace-pre-line font-mono">${esc(t.desc)}</div>` : ''}
       `;
     } else if (currentZone) {
       const zoneAnchor = (!activeHotel && typeof getZoneAnchorPoint === 'function') ? getZoneAnchorPoint(currentZone.id) : null;
       banner.className = 'p-3.5 rounded-xl border text-xs sm:text-sm bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800/80 text-indigo-900 dark:text-indigo-200 flex justify-between items-center flex-wrap gap-2';
-      banner.innerHTML = `<div><i class="fa-solid fa-map-pin text-indigo-600 dark:text-indigo-400 mr-2"></i>Secteur actif : <strong>${currentZone.name}</strong></div>${activeHotel ? `<span class="text-xs bg-indigo-100 dark:bg-indigo-900 px-2.5 py-1 rounded-lg text-indigo-700 dark:text-indigo-300 cursor-pointer hover:underline" onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})"><i class="fa-solid fa-hotel mr-1"></i>${activeHotel.name}</span>` : (zoneAnchor ? `<span class="text-xs bg-indigo-100 dark:bg-indigo-900 px-2.5 py-1 rounded-lg text-indigo-700 dark:text-indigo-300 cursor-pointer hover:underline" onclick="centerMapOnCoords(${zoneAnchor.lat}, ${zoneAnchor.lng})"><i class="fa-solid fa-location-dot mr-1"></i>${zoneAnchor.name}</span>` : '')}`;
+      banner.innerHTML = `<div><i class="fa-solid fa-map-pin text-indigo-600 dark:text-indigo-400 mr-2"></i>Secteur actif : <strong>${esc(currentZone.name)}</strong></div>${activeHotel ? `<span class="text-xs bg-indigo-100 dark:bg-indigo-900 px-2.5 py-1 rounded-lg text-indigo-700 dark:text-indigo-300 cursor-pointer hover:underline"${centerClickAttr(activeHotel.lat, activeHotel.lng)}><i class="fa-solid fa-hotel mr-1"></i>${esc(activeHotel.name)}</span>` : (zoneAnchor ? `<span class="text-xs bg-indigo-100 dark:bg-indigo-900 px-2.5 py-1 rounded-lg text-indigo-700 dark:text-indigo-300 cursor-pointer hover:underline"${centerClickAttr(zoneAnchor.lat, zoneAnchor.lng)}><i class="fa-solid fa-location-dot mr-1"></i>${esc(zoneAnchor.name)}</span>` : '')}`;
     } else {
       banner.className = 'p-3.5 rounded-xl border text-xs sm:text-sm bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400';
       banner.innerHTML = `<i class="fa-solid fa-circle-info mr-2"></i>Aucun secteur défini pour cette journée.`;
@@ -1368,17 +1372,17 @@ function renderPlanningUI() {
       hotelItem.className = 'bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl p-3 space-y-1 text-xs sm:text-sm';
       hotelItem.innerHTML = `
         <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-2.5 truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})">
+          <div class="flex items-center space-x-2.5 truncate cursor-pointer hover:underline"${centerClickAttr(activeHotel.lat, activeHotel.lng)}>
             <i class="fa-solid fa-hotel text-blue-500 dark:text-blue-400 shrink-0 text-base"></i>
-            <span class="text-blue-900 dark:text-blue-200 font-semibold truncate">Hébergement : ${activeHotel.name}</span>
+            <span class="text-blue-900 dark:text-blue-200 font-semibold truncate">Hébergement : ${esc(activeHotel.name)}</span>
           </div>
           <div class="flex items-center space-x-1 shrink-0">
-            <button onclick="centerMapOnCoords(${activeHotel.lat}, ${activeHotel.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-            <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-            <button onclick="editHotel('${activeHotel.id}')" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button${centerClickAttr(activeHotel.lat, activeHotel.lng)} class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+            <a href="${getGoogleMapsUrl(activeHotel.lat, activeHotel.lng)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+            <button onclick="editHotel(${jsArg(activeHotel.id)})" class="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition" title="Modifier"><i class="fa-solid fa-pen-to-square"></i></button>
           </div>
         </div>
-        ${activeHotel.desc ? `<p class="text-xs text-blue-800 dark:text-blue-100/90 pl-6">${activeHotel.desc}</p>` : ''}
+        ${activeHotel.desc ? `<p class="text-xs text-blue-800 dark:text-blue-100/90 pl-6">${esc(activeHotel.desc)}</p>` : ''}
       `;
       routeContainer.appendChild(hotelItem);
     }
@@ -1388,10 +1392,10 @@ function renderPlanningUI() {
       originItem.id = `card-endpoint-${dayRoute.originPoint.id || 'dep'}`;
       originItem.className = 'bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs sm:text-sm flex justify-between items-center text-slate-600 dark:text-slate-400';
       originItem.innerHTML = `
-        <span class="cursor-pointer hover:text-slate-900 dark:hover:text-white" onclick="centerMapOnCoords(${dayRoute.originPoint.lat}, ${dayRoute.originPoint.lng})"><i class="fa-solid fa-house text-indigo-500 dark:text-indigo-400 mr-2"></i>Départ : <strong>${dayRoute.originPoint.name || 'Hébergement / Point'}</strong></span>
+        <span class="cursor-pointer hover:text-slate-900 dark:hover:text-white"${centerClickAttr(dayRoute.originPoint.lat, dayRoute.originPoint.lng)}><i class="fa-solid fa-house text-indigo-500 dark:text-indigo-400 mr-2"></i>Départ : <strong>${esc(dayRoute.originPoint.name || 'Hébergement / Point')}</strong></span>
         <div class="flex space-x-1">
-          <button onclick="centerMapOnCoords(${dayRoute.originPoint.lat}, ${dayRoute.originPoint.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-          <a href="${getGoogleMapsUrl(dayRoute.originPoint.lat, dayRoute.originPoint.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+          <button${centerClickAttr(dayRoute.originPoint.lat, dayRoute.originPoint.lng)} class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+          <a href="${getGoogleMapsUrl(dayRoute.originPoint.lat, dayRoute.originPoint.lng)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
         </div>
       `;
       routeContainer.appendChild(originItem);
@@ -1423,10 +1427,10 @@ function renderPlanningUI() {
       const destItem = document.createElement('div');
       destItem.className = 'bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs sm:text-sm flex justify-between items-center text-slate-600 dark:text-slate-400';
       destItem.innerHTML = `
-        <span class="cursor-pointer hover:text-slate-900 dark:hover:text-white" onclick="centerMapOnCoords(${dayRoute.destPoint.lat}, ${dayRoute.destPoint.lng})"><i class="fa-solid fa-flag-checkered text-emerald-500 mr-2"></i>Arrivée : <strong>${dayRoute.destPoint.name || 'Destination'}</strong></span>
+        <span class="cursor-pointer hover:text-slate-900 dark:hover:text-white"${centerClickAttr(dayRoute.destPoint.lat, dayRoute.destPoint.lng)}><i class="fa-solid fa-flag-checkered text-emerald-500 mr-2"></i>Arrivée : <strong>${esc(dayRoute.destPoint.name || 'Destination')}</strong></span>
         <div class="flex space-x-1">
-          <button onclick="centerMapOnCoords(${dayRoute.destPoint.lat}, ${dayRoute.destPoint.lng})" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
-          <a href="${getGoogleMapsUrl(dayRoute.destPoint.lat, dayRoute.destPoint.lng)}" target="_blank" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+          <button${centerClickAttr(dayRoute.destPoint.lat, dayRoute.destPoint.lng)} class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Centrer"><i class="fa-solid fa-crosshairs"></i></button>
+          <a href="${getGoogleMapsUrl(dayRoute.destPoint.lat, dayRoute.destPoint.lng)}" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400" title="Maps"><i class="fa-solid fa-map-location-dot"></i></a>
         </div>
       `;
       routeContainer.appendChild(destItem);
@@ -1483,7 +1487,7 @@ function renderAllSpotsUI() {
     let attachmentBadges = '';
     if (sCid && sDay === null) {
       const tObj = validTransits.find(t => t.id === sCid);
-      attachmentBadges += `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : escAttachHtml(sCid)}</span>`;
+      attachmentBadges += `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? esc(tObj.name) : esc(sCid)}</span>`;
     }
 
     if (sDay !== null) {
@@ -1495,23 +1499,24 @@ function renderAllSpotsUI() {
       attachmentBadges = '<span class="text-[11px] bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400 px-2 py-0.5 rounded-md font-medium">Libre</span>';
       const nearest = getNearestZoneInfo(s.lat, s.lng);
       if (nearest) {
-        nearestZoneBadge = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 px-2 py-0.5 rounded-md font-medium flex items-center" title="Proximité à vol d'oiseau calculée"><i class="fa-solid fa-location-crosshairs mr-1 text-indigo-500 dark:text-indigo-400"></i>📍 Proche : ${nearest.zoneName} (${nearest.distanceKm.toFixed(1)} km)</span>`;
+        nearestZoneBadge = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 px-2 py-0.5 rounded-md font-medium flex items-center" title="Proximité à vol d'oiseau calculée"><i class="fa-solid fa-location-crosshairs mr-1 text-indigo-500 dark:text-indigo-400"></i>📍 Proche : ${esc(nearest.zoneName)} (${nearest.distanceKm.toFixed(1)} km)</span>`;
       }
     }
 
     const parentSpot = s.parentId ? appState.spots.find(p => p.id === s.parentId) : null;
     const subSpots = appState.spots.filter(child => child.parentId === s.id);
+    const spotImage = safeDataImg(s.imageBase64);
 
     let assignmentSelectOptions = '<option value="">-- Rattacher... --</option>';
     validTransits.forEach(t => {
       const isSelected = sCid === t.id ? 'selected' : '';
-      assignmentSelectOptions += `<option value="transit:${t.id}" ${isSelected}>Transit: ${t.name}</option>`;
+      assignmentSelectOptions += `<option value="transit:${esc(t.id)}" ${isSelected}>Transit: ${esc(t.name)}</option>`;
     });
     const totalDays = getTotalDays();
     for (let d = 0; d < totalDays; d++) {
       const isSelected = sDay === d ? 'selected' : '';
       const contextDesc = getDayContextDescription(d);
-      assignmentSelectOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${contextDesc}</option>`;
+      assignmentSelectOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${esc(contextDesc)}</option>`;
     }
 
     const el = document.createElement('div');
@@ -1520,27 +1525,27 @@ function renderAllSpotsUI() {
     el.innerHTML = `
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2.5 truncate">
-          <i class="fa-solid ${s.parentId ? 'fa-turn-up rotate-90 text-indigo-500 dark:text-indigo-400' : 'fa-location-dot text-emerald-500 dark:text-emerald-400'} shrink-0 cursor-pointer hover:scale-125 transition" onclick="centerMapOnCoords(${s.lat}, ${s.lng})" title="Centrer sur la carte"></i>
-          <div class="truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${s.lat}, ${s.lng})">
-            <span class="text-slate-900 dark:text-white font-bold truncate block">${s.name}</span>
-            ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${parentSpot.name}</span>` : ''}
+          <i class="fa-solid ${s.parentId ? 'fa-turn-up rotate-90 text-indigo-500 dark:text-indigo-400' : 'fa-location-dot text-emerald-500 dark:text-emerald-400'} shrink-0 cursor-pointer hover:scale-125 transition"${centerClickAttr(s.lat, s.lng)} title="Centrer sur la carte"></i>
+          <div class="truncate cursor-pointer hover:underline"${centerClickAttr(s.lat, s.lng)}>
+            <span class="text-slate-900 dark:text-white font-bold truncate block">${esc(s.name)}</span>
+            ${parentSpot ? `<span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium block">↳ Sous-spot de : ${esc(parentSpot.name)}</span>` : ''}
           </div>
         </div>
         <div class="flex items-center space-x-1 flex-wrap">${nearestZoneBadge} ${attachmentBadges}</div>
       </div>
-      ${s.desc ? `<p class="text-xs text-slate-600 dark:text-slate-400">${s.desc}</p>` : ''}
-      ${s.url ? `<div><a href="${s.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${s.url}</span></a></div>` : ''}
-      ${subSpots.length > 0 ? `<div class="text-[11px] bg-slate-100 dark:bg-slate-900 p-2 rounded-lg text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800"><strong>Sous-spots associés (${subSpots.length}) :</strong> ${subSpots.map(sb => sb.name).join(', ')}</div>` : ''}
-      ${s.imageBase64 ? `<div><img src="${s.imageBase64}" class="w-32 h-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700"></div>` : ''}
+      ${s.desc ? `<p class="text-xs text-slate-600 dark:text-slate-400">${esc(s.desc)}</p>` : ''}
+      ${listedUrlLine(s.url)}
+      ${subSpots.length > 0 ? `<div class="text-[11px] bg-slate-100 dark:bg-slate-900 p-2 rounded-lg text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800"><strong>Sous-spots associés (${subSpots.length}) :</strong> ${subSpots.map(sb => esc(sb.name)).join(', ')}</div>` : ''}
+      ${spotImage ? `<div><img src="${esc(spotImage)}" class="w-32 h-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700"></div>` : ''}
       <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 gap-2 flex-wrap">
         <div class="flex items-center space-x-1.5">
-          <button onclick="centerMapOnCoords(${s.lat}, ${s.lng})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:hover:text-emerald-400 rounded-xl transition" title="Centrer sur la carte"><i class="fa-solid fa-crosshairs"></i></button>
-          <a href="${getGoogleMapsUrl(s.lat, s.lng)}" target="_blank" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:hover:text-emerald-400 rounded-xl transition" title="Ouvrir dans Google Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-          <button onclick="editSpot('${s.id}')" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-xl transition" title="Éditer le spot"><i class="fa-solid fa-pen-to-square"></i></button>
-          <button onclick="createSubSpot('${s.id}')" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded-xl transition text-xs font-semibold" title="Ajouter un sous-spot"><i class="fa-solid fa-folder-plus mr-1"></i>+ Sous-spot</button>
-          <button onclick="deleteSpot('${s.id}')" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-xl transition" title="Supprimer définitivement"><i class="fa-solid fa-trash-can"></i></button>
+          <button${centerClickAttr(s.lat, s.lng)} class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:hover:text-emerald-400 rounded-xl transition" title="Centrer sur la carte"><i class="fa-solid fa-crosshairs"></i></button>
+          <a href="${getGoogleMapsUrl(s.lat, s.lng)}" target="_blank" rel="noopener noreferrer" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:hover:text-emerald-400 rounded-xl transition" title="Ouvrir dans Google Maps"><i class="fa-solid fa-map-location-dot"></i></a>
+          <button onclick="editSpot(${jsArg(s.id)})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-xl transition" title="Éditer le spot"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button onclick="createSubSpot(${jsArg(s.id)})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded-xl transition text-xs font-semibold" title="Ajouter un sous-spot"><i class="fa-solid fa-folder-plus mr-1"></i>+ Sous-spot</button>
+          <button onclick="deleteSpot(${jsArg(s.id)})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-xl transition" title="Supprimer définitivement"><i class="fa-solid fa-trash-can"></i></button>
         </div>
-        <select onchange="universalAssignSpot('${s.id}', this.value)" class="bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 font-medium">
+        <select onchange="universalAssignSpot(${jsArg(s.id)}, this.value)" class="bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 font-medium">
           ${assignmentSelectOptions}
         </select>
       </div>
@@ -1557,26 +1562,26 @@ function renderAllSpotsUI() {
 
     if (bpCid && bpDay === null) {
       const tObj = validTransits.find(t => t.id === bpCid);
-      bpAttachmentLabel = `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? tObj.name : escAttachHtml(bpCid)}</span>`;
+      bpAttachmentLabel = `<span class="text-[11px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/40 px-2 py-0.5 rounded-md font-medium">Transit : ${tObj ? esc(tObj.name) : esc(bpCid)}</span>`;
     } else if (bpDay !== null) {
       bpAttachmentLabel = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40 px-2 py-0.5 rounded-md font-medium cursor-pointer hover:underline" onclick="jumpToDay(${bpDay})" title="Rang ${(getContainerSequence(bpCid).findIndex(r => r.id === bp.id) + 1)} dans la tournée">Jour : J+${bpDay}</span>`;
     } else {
       const nearest = getNearestZoneInfo(bp.lat, bp.lng);
       if (nearest) {
-        nearestZoneBadge = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 px-2 py-0.5 rounded-md font-medium flex items-center" title="Proximité à vol d'oiseau calculée"><i class="fa-solid fa-location-crosshairs mr-1 text-indigo-500 dark:text-indigo-400"></i>📍 Proche : ${nearest.zoneName} (${nearest.distanceKm.toFixed(1)} km)</span>`;
+        nearestZoneBadge = `<span class="text-[11px] bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/50 px-2 py-0.5 rounded-md font-medium flex items-center" title="Proximité à vol d'oiseau calculée"><i class="fa-solid fa-location-crosshairs mr-1 text-indigo-500 dark:text-indigo-400"></i>📍 Proche : ${esc(nearest.zoneName)} (${nearest.distanceKm.toFixed(1)} km)</span>`;
       }
     }
 
     let bpAssignmentOptions = '<option value="">-- Rattacher... --</option>';
     validTransits.forEach(t => {
       const isSelected = bpCid === t.id ? 'selected' : '';
-      bpAssignmentOptions += `<option value="transit:${t.id}" ${isSelected}>Transit: ${t.name}</option>`;
+      bpAssignmentOptions += `<option value="transit:${esc(t.id)}" ${isSelected}>Transit: ${esc(t.name)}</option>`;
     });
     const totalDays = getTotalDays();
     for (let d = 0; d < totalDays; d++) {
       const isSelected = bpDay === d ? 'selected' : '';
       const contextDesc = getDayContextDescription(d);
-      bpAssignmentOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${contextDesc}</option>`;
+      bpAssignmentOptions += `<option value="day:${d}" ${isSelected}>Jour J+${d} (${deltaToDateStr(d)}) - ${esc(contextDesc)}</option>`;
     }
 
     const el = document.createElement('div');
@@ -1585,21 +1590,21 @@ function renderAllSpotsUI() {
     el.innerHTML = `
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2.5 truncate">
-          <i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 shrink-0 cursor-pointer hover:scale-125 transition" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})" title="Centrer sur la carte"></i>
-          <span class="text-slate-900 dark:text-white font-bold truncate cursor-pointer hover:underline" onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})">${bp.title} <span class="text-xs text-amber-600 dark:text-amber-400 font-normal">(${bp.category})</span></span>
+          <i class="fa-solid fa-lightbulb text-amber-500 dark:text-amber-400 shrink-0 cursor-pointer hover:scale-125 transition"${centerClickAttr(bp.lat, bp.lng)} title="Centrer sur la carte"></i>
+          <span class="text-slate-900 dark:text-white font-bold truncate cursor-pointer hover:underline"${centerClickAttr(bp.lat, bp.lng)}>${esc(bp.title)} <span class="text-xs text-amber-600 dark:text-amber-400 font-normal">(${esc(bp.category)})</span></span>
         </div>
         <div class="flex items-center space-x-1 flex-wrap">${nearestZoneBadge} ${bpAttachmentLabel}</div>
       </div>
-      ${bp.desc ? `<p class="text-xs text-slate-600 dark:text-slate-400">${bp.desc}</p>` : ''}
-      ${bp.url ? `<div><a href="${bp.url}" target="_blank" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center"><i class="fa-solid fa-link mr-1"></i><span class="truncate">${bp.url}</span></a></div>` : ''}
+      ${bp.desc ? `<p class="text-xs text-slate-600 dark:text-slate-400">${esc(bp.desc)}</p>` : ''}
+      ${listedUrlLine(bp.url)}
       <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 gap-2 flex-wrap">
         <div class="flex items-center space-x-1.5">
-          <button onclick="centerMapOnCoords(${bp.lat}, ${bp.lng})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded-xl transition" title="Centrer sur la carte"><i class="fa-solid fa-crosshairs"></i></button>
+          <button${centerClickAttr(bp.lat, bp.lng)} class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded-xl transition" title="Centrer sur la carte"><i class="fa-solid fa-crosshairs"></i></button>
           <a href="${getGoogleMapsUrl(bp.lat, bp.lng)}" target="_blank" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-emerald-600 dark:text-emerald-400 rounded-xl transition" title="Ouvrir dans Google Maps"><i class="fa-solid fa-map-location-dot"></i></a>
-          <button onclick="editBonPlan('${bp.id}')" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-xl transition" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
-          <button onclick="deleteBonPlan('${bp.id}')" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-xl transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
+          <button onclick="editBonPlan(${jsArg(bp.id)})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-xl transition" title="Éditer"><i class="fa-solid fa-pen-to-square"></i></button>
+          <button onclick="deleteBonPlan(${jsArg(bp.id)})" class="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-xl transition" title="Supprimer"><i class="fa-solid fa-trash-can"></i></button>
         </div>
-        <select onchange="universalAssignBonPlan('${bp.id}', this.value)" class="bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 font-medium">
+        <select onchange="universalAssignBonPlan(${jsArg(bp.id)}, this.value)" class="bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 font-medium">
           ${bpAssignmentOptions}
         </select>
       </div>
@@ -1608,7 +1613,15 @@ function renderAllSpotsUI() {
   });
 }
 
-function checkCoherence() {
+/**
+ * Anomalies de cohérence : les trois règles historiques du panneau, plus les classes du
+ * moteur `scanCoherenceIssues` (constat A24 — orphelins, rattachements hors plage de jours,
+ * étapes hors de leur trajet). Chaque ligne porte au moins une action corrective (EF-Q-04).
+ * Un point libre n'est JAMAIS une anomalie : le réservoir est un état voulu (§7.5-2).
+ * Les libellés sont posés en `innerText` par le rendu : aucune donnée du voyage ne passe
+ * par `innerHTML` (constat A1 reste clos).
+ */
+function coherenceAlerts() {
   const alerts = [];
   const computed = getZoneComputedDates();
   
@@ -1619,7 +1632,12 @@ function checkCoherence() {
 
     if (zoneHotels.length === 0) {
       if (!isCoveredByNightTransit) {
-        alerts.push({ type: 'danger', text: `⚠️ La zone "${zone.name}" n'a aucun hébergement rattaché.` });
+        alerts.push({
+          type: 'danger',
+          key: 'zone-' + zone.id,
+          text: `⚠️ La zone "${zone.name}" n'a aucun hébergement rattaché.`,
+          actions: [{ key: 'zone', label: 'Ouvrir le secteur', run: () => openZoneModal(zone.id) }]
+        });
       }
     } else if (comp) {
       const hotel = zoneHotels[0];
@@ -1633,7 +1651,10 @@ function checkCoherence() {
           if (dist > radius) {
             alerts.push({ 
               type: 'warning', 
-              text: `⚠️ Le spot "${s.name}" (Jour J+${d}) est situé à ${dist.toFixed(1)} km de l'hébergement "${hotel.name}" (supérieur au rayon de confort de ${radius} km).` 
+              text: `⚠️ Le spot "${s.name}" (Jour J+${d}) est situé à ${dist.toFixed(1)} km de l'hébergement "${hotel.name}" (supérieur au rayon de confort de ${radius} km).`,
+              key: 'radius-' + s.id,
+              actions: [{ key: 'picker', label: 'Choisir un autre conteneur',
+                          run: () => openAttachPicker(dayCid(d), ITEM_TYPE.SPOT, s.id) }] 
             });
           }
         });
@@ -1652,10 +1673,95 @@ function checkCoherence() {
       const dateStr = deltaToDateStr(d);
       alerts.push({
         type: 'info',
-        text: `ℹ️ Jour J+${d} (${dateStr}) : Aucun spot n'est actuellement rattaché à cette journée (journée libre ou de repos).`
+        key: 'empty-' + d,
+        text: `ℹ️ Jour J+${d} (${dateStr}) : Aucun spot n'est actuellement rattaché à cette journée (journée libre ou de repos).`,
+        actions: [{ key: 'day', label: 'Ouvrir ce jour',
+                    run: () => { appState.currentSelectedDay = d; renderApp(); } }]
       });
     }
   }
+
+  coherenceEngineAlerts(alerts, totalDays);
+  return alerts;
+}
+
+/**
+ * Constat A24 : le moteur `scanCoherenceIssues` produisait trois classes d'anomalies
+ * qu'aucun écran ne consommait. Elles entrent ici, chacune avec sa réparation en un clic
+ * (EF-Q-03 : entité + contexte + cause ; EF-Q-04 : action obligatoire).
+ */
+function coherenceEngineAlerts(alerts, totalDays) {
+  const issues = scanCoherenceIssues(appState);
+
+  issues.orphans.forEach(o => {
+    const item = findItem(o.itemType, o.id);
+    const best = item ? nearestLegForItem(item) : null;
+    const actions = best
+      ? [{ key: 'repair', label: `Rattacher au trajet le plus proche (« ${getContainerLabel(best.transit.id)} »)`,
+           run: () => attachRepairNearest(o.itemType, o.id) },
+         { key: 'picker', label: 'Choisir un trajet', run: () => openAttachPicker(best.transit.id, o.itemType, o.id) }]
+      : [{ key: 'picker', label: 'Choisir un conteneur', run: () => openAttachPicker(null, o.itemType, o.id) }];
+    actions.push({ key: 'locate', label: 'Voir le point', run: () => locateAndHighlightItem(o.itemType, o.id) });
+
+    alerts.push({
+      type: 'danger',
+      key: 'orphan-' + o.id,
+      text: `⚠️ « ${o.name} » est rattaché à un trajet supprimé : aucune étape ne le dessert plus.`,
+      actions
+    });
+  });
+
+  issues.outOfRange.forEach(o => {
+    const lastDay = Math.max(0, totalDays - 1);
+    alerts.push({
+      type: 'danger',
+      key: 'range-' + o.id,
+      text: `⚠️ « ${o.name} » est rattaché au jour J+${o.day}, hors du voyage qui compte ${totalDays} journée(s).`,
+      actions: [
+        { key: 'bring', label: `Ramener au jour J+${lastDay}`,
+          run: () => applyAttachment(o.itemType, o.id, dayCid(lastDay), 'ramené dans la plage du voyage') },
+        { key: 'detach', label: 'Rendre libre', run: () => attachDetach(o.itemType, o.id) }
+      ]
+    });
+  });
+
+  issues.offTrack.forEach(o => {
+    const item = findItem(o.itemType, o.id);
+    const best = item ? nearestLegForItem(item) : null;
+    const actions = [];
+    if (best && String(best.transit.id) !== String(o.cid)) {
+      actions.push({ key: 'repair', label: `Rattacher au trajet le plus proche (« ${getContainerLabel(best.transit.id)} »)`,
+                     run: () => attachRepairNearest(o.itemType, o.id) });
+    }
+    actions.push({ key: 'picker', label: 'Choisir un autre conteneur', run: () => openAttachPicker(o.cid, o.itemType, o.id) });
+    actions.push({ key: 'locate', label: 'Voir le point', run: () => locateAndHighlightItem(o.itemType, o.id) });
+
+    alerts.push({
+      type: 'warning',
+      key: 'offtrack-' + o.id,
+      text: `⚠️ « ${o.name} » est à ${o.distanceKm.toFixed(1)} km du tracé de son trajet (au-delà de ${COHERENCE.LEG_OFF_TRACK_KM} km).`,
+      actions
+    });
+  });
+}
+
+function coherenceRowClass(type) {
+  if (type === 'danger') {
+    return 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200';
+  }
+  if (type === 'info') {
+    return 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/60 text-sky-900 dark:text-sky-200';
+  }
+  return 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200';
+}
+
+/** Identifiant d'ancre stable (testable, sans index de tableau) : alpha-numérique seulement. */
+function coherenceSlug(value) {
+  return String(value == null ? '' : value).replace(/[^A-Za-z0-9_-]+/g, '-');
+}
+
+function checkCoherence() {
+  const alerts = coherenceAlerts();
 
   const badge = document.getElementById('alertBadge');
   if (badge) {
@@ -1664,21 +1770,42 @@ function checkCoherence() {
   }
 
   const container = document.getElementById('coherenceList');
-  if (container) {
-    container.innerHTML = alerts.length === 0 ? '<p class="text-emerald-600 dark:text-emerald-400 text-sm">✅ Aucune anomalie détectée !</p>' : '';
-    alerts.forEach(a => {
-      const el = document.createElement('div');
-      let styleClass = 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200';
-      if (a.type === 'danger') {
-        styleClass = 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200';
-      } else if (a.type === 'info') {
-        styleClass = 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800/60 text-sky-900 dark:text-sky-200';
-      }
-      el.className = `p-3 rounded-xl border text-sm ${styleClass}`;
-      el.innerText = a.text;
-      container.appendChild(el);
-    });
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (alerts.length === 0) {
+    const none = document.createElement('p');
+    none.className = 'text-emerald-600 dark:text-emerald-400 text-sm';
+    none.innerText = '✅ Aucune anomalie détectée !';
+    container.appendChild(none);
+    return;
   }
+
+  alerts.forEach(a => {
+    const row = document.createElement('div');
+    row.className = `p-3 rounded-xl border text-sm ${coherenceRowClass(a.type)}`;
+    const label = document.createElement('p');
+    label.innerText = a.text;
+    row.appendChild(label);
+
+    const actions = a.actions || [];
+    if (actions.length) {
+      const bar = document.createElement('div');
+      bar.className = 'mt-2 flex flex-wrap gap-2';
+      actions.forEach(action => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = `coherence-${coherenceSlug(a.key)}-${coherenceSlug(action.key)}`;
+        btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-current/30 '
+          + 'bg-white/70 dark:bg-slate-900/40 hover:bg-white dark:hover:bg-slate-800';
+        btn.innerText = action.label;
+        btn.addEventListener('click', () => action.run());
+        bar.appendChild(btn);
+      });
+      row.appendChild(bar);
+    }
+    container.appendChild(row);
+  });
 }
 
 async function enrichTripWithOsrmRoutes() {
@@ -1734,17 +1861,20 @@ async function generateRoadbookContent() {
   const totalDays = getTotalDays();
   const j0DateStr = appState.pivotDate ? new Date(appState.pivotDate).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) : 'Non définie';
 
+  // Gabarit entier lavé : toute donnée issue de l'état (donc d'un `.pvi` importé)
+  // passe par esc(), safeColor(), roadbookUrlLine() ou roadbookImageBlock() avant
+  // d'atteindre l'unique affectation `innerHTML` de la fin de fonction.
   let html = `
     <div class="border-b-2 border-slate-900 pb-6 mb-8 avoid-break">
       <div class="flex justify-between items-start">
         <div>
           <span class="text-xs font-bold uppercase tracking-widest text-indigo-600">Carnet de Voyage / Roadbook</span>
-          <h1 class="text-4xl font-extrabold text-slate-900 mt-1">${appState.name || 'Mon Voyage'}</h1>
+          <h1 class="text-4xl font-extrabold text-slate-900 mt-1">${esc(appState.name || 'Mon Voyage')}</h1>
           <p class="text-slate-600 mt-2 text-sm">Feuille de route, itinéraire quotidien et informations pratiques.</p>
         </div>
         <div class="text-right text-sm text-slate-600">
-          <p><span class="font-semibold text-slate-900">Départ :</span> ${appState.departurePoint.name}</p>
-          <p><span class="font-semibold text-slate-900">Arrivée :</span> ${appState.arrivalPoint.name}</p>
+          <p><span class="font-semibold text-slate-900">Départ :</span> ${esc(appState.departurePoint.name)}</p>
+          <p><span class="font-semibold text-slate-900">Arrivée :</span> ${esc(appState.arrivalPoint.name)}</p>
           <p><span class="font-semibold text-slate-900">Date (J0) :</span> ${j0DateStr}</p>
           <p><span class="font-semibold text-slate-900">Durée / Distance :</span> ${totalDays} jours • <strong class="text-indigo-600">${totalTripDist.toFixed(1)} km</strong></p>
         </div>
@@ -1763,27 +1893,28 @@ async function generateRoadbookContent() {
     const zoneHotels = appState.hotels.filter(h => h.zoneId === zone.id);
     const zoneAnchor = (zoneHotels.length === 0 && typeof getZoneAnchorPoint === 'function') ? getZoneAnchorPoint(zone.id) : null;
     const zoneDist = calculateZoneTotalDistance(zone);
+    const zoneColor = safeColor(zone.color, '#6366f1');
     const nightSummary = comp.nightTransitConsumed > 0
       ? `${comp.nights} nuit(s) hôtel + ${comp.nightTransitConsumed} nuit(s) transport`
       : `${comp.nights} nuit(s)`;
 
     html += `
-      <div class="p-3 bg-white rounded-lg border border-slate-200 flex flex-col justify-between" style="border-left: 4px solid ${zone.color}">
+      <div class="p-3 bg-white rounded-lg border border-slate-200 flex flex-col justify-between" style="border-left: 4px solid ${zoneColor}">
         <div class="flex justify-between items-start">
           <div>
-            <span class="font-bold text-slate-800 block">${zone.name}</span>
-            ${zone.desc ? `<p class="text-xs text-slate-500 mt-0.5">${zone.desc}</p>` : ''}
+            <span class="font-bold text-slate-800 block">${esc(zone.name)}</span>
+            ${zone.desc ? `<p class="text-xs text-slate-500 mt-0.5">${esc(zone.desc)}</p>` : ''}
             <span class="text-xs text-slate-500">J+${comp.checkinDay} ➔ J+${comp.checkoutDay} (${nightSummary} • ${checkinDate} à ${checkoutDate})</span>
             <span class="text-xs font-mono font-bold text-emerald-600 block mt-1">Distance secteur (local) : ${zoneDist.toFixed(1)} km</span>
           </div>
         </div>
         ${zoneHotels.length > 0 ? `
           <div class="mt-2 pt-2 border-t border-slate-100 text-xs text-blue-950 space-y-1">
-            <div><i class="fas fa-hotel mr-1 text-blue-600"></i> <strong>Hébergement(s) :</strong> ${zoneHotels.map(h => h.name + (h.desc ? ` (${h.desc})` : '')).join(', ')}</div>
-            ${zoneHotels.map(h => h.url ? `<div><a href="${h.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${h.url}</a></div>` : '').join('')}
+            <div><i class="fas fa-hotel mr-1 text-blue-600"></i> <strong>Hébergement(s) :</strong> ${zoneHotels.map(h => esc(h.name) + (h.desc ? ` (${esc(h.desc)})` : '')).join(', ')}</div>
+            ${zoneHotels.map(h => roadbookUrlLine(h.url)).join('')}
           </div>
         ` : (comp.nightTransitConsumed > 0
-          ? `<div class="mt-2 text-xs text-amber-700 font-medium">🛌 Nuit(s) assurée(s) en transport de nuit${zoneAnchor ? ` • Point d'ancrage : ${zoneAnchor.name}` : ''}</div>`
+          ? `<div class="mt-2 text-xs text-amber-700 font-medium">🛌 Nuit(s) assurée(s) en transport de nuit${zoneAnchor ? ` • Point d'ancrage : ${esc(zoneAnchor.name)}` : ''}</div>`
           : '<div class="mt-2 text-xs text-amber-600 italic">⚠️ Aucun hébergement configuré (0 nuit)</div>')}
       </div>
     `;
@@ -1808,6 +1939,10 @@ async function generateRoadbookContent() {
     const dayBonsPlans = tour.filter(r => r.itemType === ITEM_TYPE.BONPLAN).map(r => r.item);
 
     const durText = dayRouteInfo.durationMin ? ` (~${formatDuration(dayRouteInfo.durationMin)})` : '';
+    // couleur du pastillage : la valeur affichée et la valeur mesurée pour le
+    // contraste doivent être la même, sinon le texte clair sur clair revient.
+    const dayZoneColor = safeColor(currentZone && currentZone.color, '#6366f1');
+    const dayZoneText = (typeof readableTextColor === 'function') ? readableTextColor(dayZoneColor) : '#ffffff';
 
     html += `
       <div class="avoid-break border border-slate-200 rounded-xl p-4 bg-white shadow-sm space-y-3">
@@ -1820,7 +1955,7 @@ async function generateRoadbookContent() {
             <span class="text-xs font-mono font-bold bg-emerald-100 text-emerald-800 px-2 py-1 rounded">
               Total jour : ${dayRouteInfo.isOsrm ? '🚗 ' : ''}${dayRouteInfo.distanceKm.toFixed(1)} km${durText}
             </span>
-            ${currentZone ? `<span class="inline-block px-2.5 py-1 rounded text-xs font-bold" style="background-color: ${currentZone.color}; color: ${typeof readableTextColor === 'function' ? readableTextColor(currentZone.color) : '#ffffff'}">${currentZone.name}</span>` : '<span class="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded">Sans zone</span>'}
+            ${currentZone ? `<span class="inline-block px-2.5 py-1 rounded text-xs font-bold" style="background-color: ${dayZoneColor}; color: ${dayZoneText}">${esc(currentZone.name)}</span>` : '<span class="text-xs bg-slate-200 text-slate-700 px-2 py-1 rounded">Sans zone</span>'}
           </div>
         </div>
     `;
@@ -1834,22 +1969,22 @@ async function generateRoadbookContent() {
       const tDurStr = tRouteInfo.durationMin ? ` (~${formatDuration(tRouteInfo.durationMin)})` : '';
       html += `<div class="bg-amber-50 border border-amber-200 p-2.5 rounded-lg text-xs text-amber-900 flex flex-col space-y-1">
         <div class="flex items-center justify-between">
-          <div><span class="mr-2 text-sm">${modeIcon}</span><strong>${t.name} :</strong> Mode : <em>${t.mode || 'Voiture'}</em>${t.isNightTransit ? ` • <strong>🛌 Nuit à bord (${t.nightCount || 1} nuit(s))</strong>` : ''}.</div>
+          <div><span class="mr-2 text-sm">${modeIcon}</span><strong>${esc(t.name)} :</strong> Mode : <em>${esc(t.mode || 'Voiture')}</em>${t.isNightTransit ? ` • <strong>🛌 Nuit à bord (${esc(t.nightCount || 1)} nuit(s))</strong>` : ''}.</div>
           <span class="font-mono font-bold text-emerald-700">${tRouteInfo.isOsrm ? `🚗 ${tRouteInfo.distanceKm.toFixed(1)} km${tDurStr}` : `+${tCalc.totalDist.toFixed(1)} km`}</span>
         </div>
         ${(tCalc.originPoint || tCalc.destPoint) ? `<div class="text-[11px] text-amber-800 flex flex-wrap gap-x-4">
-          ${tCalc.originPoint ? `<span><strong>De :</strong> ${tCalc.originPoint.name}</span>` : ''}
-          ${tCalc.destPoint ? `<span><strong>À :</strong> ${tCalc.destPoint.name}</span>` : ''}
+          ${tCalc.originPoint ? `<span><strong>De :</strong> ${esc(tCalc.originPoint.name)}</span>` : ''}
+          ${tCalc.destPoint ? `<span><strong>À :</strong> ${esc(tCalc.destPoint.name)}</span>` : ''}
         </div>` : ''}
-        ${t.desc ? `<div class="text-amber-800 whitespace-pre-line font-mono text-[11px] pt-1 border-t border-amber-200/70">${t.desc}</div>` : ''}
+        ${t.desc ? `<div class="text-amber-800 whitespace-pre-line font-mono text-[11px] pt-1 border-t border-amber-200/70">${esc(t.desc)}</div>` : ''}
       </div>`;
     }
 
     if (activeHotel) {
-      html += `<div class="bg-blue-50/70 border border-blue-200 p-2.5 rounded-lg text-xs text-blue-900 flex flex-col space-y-1"><div class="flex justify-between items-center"><span><i class="fas fa-hotel mr-1.5 text-blue-600"></i><strong>Hébergement actif :</strong> ${activeHotel.name}</span><span class="text-[10px] text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Rayon: ${activeHotel.radiusKm || 50} km</span></div>${activeHotel.desc ? `<div class="text-blue-800 italic">${activeHotel.desc}</div>` : ''}${activeHotel.url ? `<div><a href="${activeHotel.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${activeHotel.url}</a></div>` : ''}</div>`;
+      html += `<div class="bg-blue-50/70 border border-blue-200 p-2.5 rounded-lg text-xs text-blue-900 flex flex-col space-y-1"><div class="flex justify-between items-center"><span><i class="fas fa-hotel mr-1.5 text-blue-600"></i><strong>Hébergement actif :</strong> ${esc(activeHotel.name)}</span><span class="text-[10px] text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Rayon: ${esc(activeHotel.radiusKm || 50)} km</span></div>${activeHotel.desc ? `<div class="text-blue-800 italic">${esc(activeHotel.desc)}</div>` : ''}${roadbookUrlLine(activeHotel.url)}</div>`;
     }
 
-    html += `<div class="space-y-1.5"><h4 class="text-xs font-bold text-slate-500 uppercase">Tournee du jour</h4>`;
+    html += `<div class="space-y-1.5"><h4 class="text-xs font-bold text-slate-500 uppercase">Tournée du jour</h4>`;
     if (daySpots.length === 0) {
       html += `<p class="text-xs text-slate-400 italic">Aucun spot programmé pour cette journée.</p>`;
     } else {
@@ -1873,13 +2008,13 @@ async function generateRoadbookContent() {
         html += `
           <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
             <div class="font-bold text-slate-800 flex items-center justify-between">
-              <span class="flex items-center"><span class="w-4 h-4 rounded-full ${isTransitSpot ? 'bg-amber-600' : 'bg-emerald-600'} text-white text-[10px] flex items-center justify-center mr-1.5 font-mono">${idx + 1}</span>${s.name} ${isTransitSpot ? '(étape de jambe)' : ''}</span>
+              <span class="flex items-center"><span class="w-4 h-4 rounded-full ${isTransitSpot ? 'bg-amber-600' : 'bg-emerald-600'} text-white text-[10px] flex items-center justify-center mr-1.5 font-mono">${idx + 1}</span>${esc(s.name)} ${isTransitSpot ? '(étape de jambe)' : ''}</span>
               <span class="text-[10px] text-emerald-600 font-mono">${segDisplay}</span>
             </div>
-            ${parentSpot ? `<div class="text-[10px] text-indigo-600 font-medium">↳ Sous-spot de : ${parentSpot.name}</div>` : ''}
-            ${s.desc ? `<p class="text-slate-600">${s.desc}</p>` : ''}
-            ${s.url ? `<div><a href="${s.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${s.url}</a></div>` : ''}
-            ${s.imageBase64 ? `<div class="pt-1"><img src="${s.imageBase64}" class="w-full h-36 object-cover rounded border border-slate-300"></div>` : ''}
+            ${parentSpot ? `<div class="text-[10px] text-indigo-600 font-medium">↳ Sous-spot de : ${esc(parentSpot.name)}</div>` : ''}
+            ${s.desc ? `<p class="text-slate-600">${esc(s.desc)}</p>` : ''}
+            ${roadbookUrlLine(s.url)}
+            ${roadbookImageBlock(s.imageBase64)}
           </div>
         `;
       });
@@ -1893,11 +2028,11 @@ async function generateRoadbookContent() {
         html += `
           <div class="p-2.5 bg-amber-50 rounded-lg border border-amber-200 text-xs space-y-1">
             <div class="font-bold text-amber-950 flex justify-between">
-              <span><i class="fas fa-lightbulb text-amber-600 mr-1.5"></i>${bp.title}</span>
-              <span class="text-[10px] bg-amber-200 px-1.5 py-0.5 rounded text-amber-900">${bp.category}</span>
+              <span><i class="fas fa-lightbulb text-amber-600 mr-1.5"></i>${esc(bp.title)}</span>
+              <span class="text-[10px] bg-amber-200 px-1.5 py-0.5 rounded text-amber-900">${esc(bp.category)}</span>
             </div>
-            ${bp.desc ? `<p class="text-amber-900">${bp.desc}</p>` : ''}
-            ${bp.url ? `<div><a href="${bp.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${bp.url}</a></div>` : ''}
+            ${bp.desc ? `<p class="text-amber-900">${esc(bp.desc)}</p>` : ''}
+            ${roadbookUrlLine(bp.url)}
           </div>
         `;
       });
@@ -1917,11 +2052,11 @@ async function generateRoadbookContent() {
         const parentSpot = s.parentId ? appState.spots.find(p => p.id === s.parentId) : null;
         html += `
           <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
-            <h4 class="font-bold text-slate-800"><i class="fas fa-location-dot text-emerald-600 mr-1.5"></i>${s.name}</h4>
-            ${parentSpot ? `<div class="text-[10px] text-indigo-600 font-medium">↳ Sous-spot de : ${parentSpot.name}</div>` : ''}
-            ${s.desc ? `<p class="text-slate-600">${s.desc}</p>` : ''}
-            ${s.url ? `<div><a href="${s.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${s.url}</a></div>` : ''}
-            ${s.imageBase64 ? `<div class="pt-1"><img src="${s.imageBase64}" class="w-full h-36 object-cover rounded border border-slate-300"></div>` : ''}
+            <h4 class="font-bold text-slate-800"><i class="fas fa-location-dot text-emerald-600 mr-1.5"></i>${esc(s.name)}</h4>
+            ${parentSpot ? `<div class="text-[10px] text-indigo-600 font-medium">↳ Sous-spot de : ${esc(parentSpot.name)}</div>` : ''}
+            ${s.desc ? `<p class="text-slate-600">${esc(s.desc)}</p>` : ''}
+            ${roadbookUrlLine(s.url)}
+            ${roadbookImageBlock(s.imageBase64)}
           </div>
         `;
       });
@@ -1934,11 +2069,11 @@ async function generateRoadbookContent() {
         html += `
           <div class="p-3 bg-amber-50/70 rounded-lg border border-amber-200 text-xs space-y-1">
             <div class="font-bold text-amber-900 flex justify-between">
-              <span><i class="fas fa-lightbulb text-amber-600 mr-1.5"></i>${bp.title}</span>
-              <span class="text-[10px] bg-amber-200/60 px-1.5 py-0.5 rounded text-amber-800 font-medium">${bp.category}</span>
+              <span><i class="fas fa-lightbulb text-amber-600 mr-1.5"></i>${esc(bp.title)}</span>
+              <span class="text-[10px] bg-amber-200/60 px-1.5 py-0.5 rounded text-amber-800 font-medium">${esc(bp.category)}</span>
             </div>
-            ${bp.desc ? `<p class="text-amber-800">${bp.desc}</p>` : ''}
-            ${bp.url ? `<div><a href="${bp.url}" target="_blank" class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>${bp.url}</a></div>` : ''}
+            ${bp.desc ? `<p class="text-amber-800">${esc(bp.desc)}</p>` : ''}
+            ${roadbookUrlLine(bp.url)}
           </div>
         `;
       });
@@ -2007,4 +2142,51 @@ function toggleTransitNight(transitId, isNight) {
   invalidateRouteCache();
   renderApp();
   saveToLocalStorage();
+}
+
+/* ==========================================================================
+   ROADBOOK — lignes réutilisables du gabarit imprimé (constat A1, vague 1)
+
+   Le roadbook est le seul rendu qui doit rester une chaîne HTML : il est copié
+   tel quel dans une fenêtre d'impression. Ces deux fabricants concentrent les
+   décisions de lavage (protocole d'URL, image embarquée) pour que les six points
+   d'appel n'aient pas à les rejouer chacun leur tour.
+   ========================================================================== */
+
+/** Lien du roadbook : cliquable si le protocole est admis, sinon texte signalant le refus. */
+function roadbookUrlLine(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  const safe = safeHref(raw);
+  if (!safe) {
+    return '<div class="text-[10px] text-slate-400 italic"><i class="fas fa-link-slash mr-1"></i>'
+         + 'lien masqué (protocole non autorisé) : ' + esc(raw) + '</div>';
+  }
+  return '<div><a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer"'
+       + ' class="text-indigo-600 hover:underline"><i class="fas fa-link mr-1"></i>' + esc(safe) + '</a></div>';
+}
+
+/** Vignette d'illustration : seule une image réellement embarquée s'affiche. */
+function roadbookImageBlock(src) {
+  const raw = String(src || '').trim();
+  if (!raw) return '';
+  const img = safeDataImg(raw);
+  if (!img) return '<p class="text-[10px] text-slate-400 italic">Image non affichée (source non reconnue).</p>';
+  return '<div class="pt-1"><img src="' + esc(img)
+       + '" class="w-full h-36 object-cover rounded border border-slate-300"></div>';
+}
+
+/** Lien externe des listes de l'application : cliquable si le protocole est admis, sinon refus signalé. */
+function listedUrlLine(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  const safe = safeHref(raw);
+  if (!safe) {
+    return '<div class="text-xs text-amber-600 dark:text-amber-400 italic flex items-center">'
+         + '<i class="fa-solid fa-link-slash mr-1"></i><span class="truncate">lien masqué (protocole non autorisé) : '
+         + esc(raw) + '</span></div>';
+  }
+  return '<div><a href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer"'
+       + ' class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center">'
+       + '<i class="fa-solid fa-link mr-1"></i><span class="truncate">' + esc(safe) + '</span></a></div>';
 }

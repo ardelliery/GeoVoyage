@@ -1,12 +1,14 @@
 # DOC_CAHIER_DE_CHARGES_V3 — GeoVoyage v3.0
 
-> **Cahier des charges cible (to-be)** produit par rétro-analyse fonctionnelle de GeoVoyage v2.4.
+> **Cahier des charges cible (to-be)** produit par rétro-analyse fonctionnelle de GeoVoyage v2.4, révisé
+> 1.1 sur la base **v2.6**.
 > Il définit **ce que la v3 devra faire**, pas ce que la v2 fait. L'existant n'y sert que de source du
 > besoin, de réservoir de mécanismes à préserver (§5), de liste d'interdits à ne pas reproduire (§7.5) et de
 > registre de non-régression à solder (§13).
-> Date : décembre 2026 · Version : 1.0 · Statut : **à arbitrager** (10 décisions ouvertes, §12).
-> Documents sources : `DOC_RETRO_CONCEPTION.md` (état réel, constats A1…A23), `DOC_REVERSE.md` (preuves
-> d'exécution), `help.html` (besoin utilisateur), `prompt.txt` (intention et contrat de génération).
+> Date : décembre 2026 · Version : **1.1** · Statut : **à arbitrager** (10 décisions ouvertes, §12).
+> Documents sources : `DOC_RETRO_CONCEPTION.md` (état réel, constats A1…A31 dont 3 clos en v2.6),
+> `DOC_REVERSE.md` (preuves d'exécution), `help.html` (besoin utilisateur), `prompt.txt` (intention et
+> contrat de génération).
 
 ## Sommaire
 
@@ -25,7 +27,7 @@
 | 10 | Exigences d'interface et d'ergonomie | écran | INT- |
 | 11 | Exigences non fonctionnelles | qualité | ENF- |
 | 12 | Arbitrages d'architecture | décisions | DR- |
-| 13 | Traçabilité anti-régression | contrôle | A1…A23, EG- |
+| 13 | Traçabilité anti-régression | contrôle | A1…A31, EG- |
 | 14 | Feuille de route et lots | planification | MST- |
 | 15 | Recette et jeux d'essai | validation | TST-, FIX- |
 | 16 | Risques, limites, annexes | recul | RIS-, GT- |
@@ -44,7 +46,7 @@ mesurables, feuille de route découpée, plan de recette avec jeux d'essai fourn
 |---|---|---|
 | `help.html` (v2.4, 442 l.) | **expression utilisateur du besoin** | 9 concepts, 7 étapes de méthode, 8 écrans de saisie, limites assumées, dépannage |
 | `prompt.txt` | **intention d'origine + contrat de génération** | vocabulaire métier, structure JSON d'un voyage, critères de qualité d'un itinéraire |
-| `DOC_RETRO_CONCEPTION.md` | **constat de réalisation** | ce qui marche et doit être préservé, ce qui casse et doit être interdit |
+| `DOC_RETRO_CONCEPTION.md` (v2.6) | **constat de réalisation** — 31 constats | ce qui marche et doit être préservé, ce qui casse et doit être interdit |
 | `DOC_REVERSE.md` | **preuves d'efficacité** | mesures réelles de l'algorithme de palette (ΔE minimal 29,6 → 64,5) |
 | Code v2 (`*.js`) | **référence d'implémentation** | cité pour localiser une règle, jamais pour la justifier |
 
@@ -89,6 +91,7 @@ Colonne **Origine** des tableaux d'exigences :
 | Version | Date | Contenu |
 |---|---|---|
 | 1.0 | décembre 2026 | première édition complète : §§0 à 16, 23 constats de v2 tracés (§13.1), 6 écarts d'aide (§13.2), 7 lots de livraison (§14), 10 jeux d'essai et 23 cas de recette (§15) |
+| 1.1 | décembre 2026 | réalignement sur la rétro-conception **v2.6** : §7.1 réécrit — le **comptage unique** de la nuit à bord devient opposable (`RG-05`) et la double écriture `RG-01` / `RG-03`, co-cause du défaut **A31**, est abrogée (`RG-03` conservé comme identifiant abrogé) ; ajout de `RG-34`, `INV-11`, `EF-J-07`, `EF-F-10` et de l'interdit §7.5-7 ; registre §13.1 complété de **A24…A31** et statut « clos en v2.6 » pour A2, A22, A31 ; ordre de traitement §13.1 et exigences closes §14.1 recalés ; ajout de `TST-24`, `TST-25` et `FIX-11` ; compteurs réels corrigés (§6 : 23 domaines / 173 exigences, §15.3 : 31 constats, 25 cas, 11 jeux) |
 
 Les éditions ultérieures modifiant une exigence numérotée **doivent** ajouter une ligne ici et reprendre la
 traçabilité correspondante en §13 ; une exigence supprimée conserve son identifiant, marqué « abrogée ».
@@ -232,7 +235,7 @@ Depuis la liste des anomalies, chaque ligne donne : le contexte (jour, secteur, 
 cause déduite, **une ou deux actions correctives** (rapprocher le point, changer de secteur, créer
 l'hébergement, augmenter le rayon de confort, déplacer au lendemain), un lien vers l'élément fautif, et
 l'annulation en un clic de l'action effectuée. Aucune anomalie ne bloque la saisie.
-*Exigences* : EF-Q-03…EF-Q-07, EF-S-04, RG-26…RG-33.
+*Exigences* : EF-Q-03…EF-Q-07, EF-S-04, RG-26…RG-34.
 
 ### CJ-5 — Consulter sur place, sans réseau (PER-2)
 
@@ -262,7 +265,7 @@ Une modification de l'un d'eux exige une décision écrite (§12) et une note de
 | PRES-02 | **Le nombre de nuits est le moteur** de la durée du voyage | la durée totale vaut dernier départ + 1 jour ; ajouter des points d'intérêt ne change jamais la durée |
 | PRES-03 | **Ordre de la liste des secteurs = ordre du parcours** | réordonner un secteur décale en cascade tout ce qui suit, dates, distances, alertes et carnet |
 | PRES-04 | **Transits calculés, édités par surcouche** | les liaisons obligatoires (départ→1er, secteur→secteur, dernier→arrivée) ne peuvent être supprimées ni corrompues ; l'édition écrit une exception, jamais la structure |
-| PRES-05 | **Nuit à bord** : un transport de nuit ajoute des jours sans consommer les nuits d'hôtel | les nuits à bord décalent les secteurs suivants et dispense le secteur concerné de l'alerte « hébergement manquant » |
+| PRES-05 | **Nuit à bord** : un transport de nuit ajoute des jours sans consommer les nuits d'hôtel | chaque nuit à bord ne compte **qu'une seule fois**, imputée au **départ** de la zone d'origine, jamais à l'arrivée de la zone suivante ; elle décale les secteurs suivants et dispense le secteur concerné de l'alerte « hébergement manquant », sans jamais effacer ni réduire une nuit d'hôtel (`RG-05`, `corrigé A31`) |
 | PRES-06 | **Exclusivité du rattachement** : un point est soit dans une journée, soit sur un transit, soit libre | la v3 doit conserver cette invariant **y compris** après import, et le vérifier (§7 RG-21) |
 | PRES-07 | **Rattachement spatial implicite par proximité** (aucun périmètre à dessiner) | le plus-proche-voisin des ancres de secteur reste le mécanisme, avec seuil **explicite** et signalé (RG-13) |
 | PRES-08 | **Distance à vol d'oiseau comme socle, routage réel comme amélioration** | toute fonction reste utilisable sans réseau : le calcul précis est optionnel et son absence n'est jamais bloquante |
@@ -277,7 +280,8 @@ Une modification de l'un d'eux exige une décision écrite (§12) et une note de
 
 ## 6. Exigences fonctionnelles
 
-22 domaines, ~145 exigences. Les ID sont opposables : code, tests et guide utilisateur doivent les citer.
+23 domaines, 173 exigences (au 1.1, hors exemple de §0.5). Les ID sont opposables : code, tests et guide
+utilisateur doivent les citer.
 
 ### 6-A Amorçage et reprise de session
 
@@ -348,12 +352,13 @@ Une modification de l'un d'eux exige une décision écrite (§12) et une note de
 | EF-F-01 | Les liaisons obligatoires (départ→premier secteur, secteur→secteur consécutifs, dernier secteur→arrivée) **devront** être générées automatiquement et ne pouvoir être ni supprimées, ni doublonnées | MUST | Aucun moyen d'obtenir un parcours sans liaison entre deux secteurs adjacents | `PRES-04`, `guide` |
 | EF-F-02 | L'édition d'un transit **devra** s'écrire comme une **exception** (surcouche) et non comme une modification de la structure générée | MUST | Supprimer le secteur amont fait disparaître la liaison et son exception associées, sans résidu affiché | `PRES-04`, `corrigé` (résidus d'exception) |
 | EF-F-03 | La routabilité d'un mode **devra** être décidée à un **seul** endroit, appliqué identiquement au calcul, à l'affichage des durées et au carnet | MUST | Le mode « Train » a le même comportement partout : soit routé (profil route), soit annoncé comme non routé — jamais l'inverse selon l'écran | `écart EG-1` |
-| EF-F-04 | Une nuit à bord **devra** ajouter des jours au voyage, ne jamais consommer les nuits d'un hébergement, et dispenser le secteur d'arrivée de l'anomalie « hébergement manquant » | MUST | Transit de nuit de 2 nuits entre deux secteurs : durée +2 jours, nuits d'hôtel inchangées, aucune alerte rouge sur le secteur d'arrivée | `PRES-05`, `guide` |
+| EF-F-04 | Une nuit à bord **devra** ajouter des jours au voyage, ne jamais consommer les nuits d'un hébergement, **être comptée une seule fois** (au départ de la zone d'origine), et dispenser le secteur d'arrivée de l'anomalie « hébergement manquant » | MUST | Transit de nuit de 2 nuits entre deux secteurs : durée **+2 jours, pas +4** ; nuits d'hôtel inchangées ; aucune alerte rouge sur le secteur d'arrivée ; le jour suivant le train n'est jamais « hors secteur » | `PRES-05`, `guide`, `corrigé A31` |
 | EF-F-05 | Un point de départ ou d'arrivée personnalisé **ne devra** pouvoir être enregistré qu'avec des coordonnées valides | MUST | Saisir un nom sans position : refus motivé ou position déduite et affichée, jamais de coordonnées nulles silencieuses | `corrigé A5` |
 | EF-F-06 | Le système **devra** signaler (ou nettoyer après confirmation) les exceptions de transit dont la liaison d'origine n'existe plus | SHOULD | Après suppression d'un secteur, aucune ligne de transit fantôme dans les listes, le carnet ou le calcul de distance | `corrigé` (v2 affiche le fantôme) |
 | EF-F-07 | Chaque transit **devra** exposer : mode et icône, jour d'exécution, distance et durée avec **l'origine de la valeur** (calcul route ou vol d'oiseau), points-étapes rattachés | MUST | La provenance d'une durée est lisible sans ouvrir d'autre écran ; deux valeurs de natures différentes ne se ressemblent pas | `écart EG-2`, `guide` |
 | EF-F-08 | L'ordre de passage des points-étapes d'un transit **devra** être modifiable et se répercuter sur la distance et le carnet | MUST | Inverser deux étapes change la distance cumulée affichée et l'ordre numéroté du carnet | `guide` |
 | EF-F-09 | Le jour d'exécution d'une liaison **devra** rester déduit du calendrier après tout réordonnancement de secteurs, sans écriture manuelle de date | SHOULD | Inverser deux secteurs : les transits suivent les nouvelles dates, aucune date n'a été saisie | `PRES-01`, `PRES-03` |
+| EF-F-10 | Le système **devra** refuser à l'écriture plus d'une liaison exécutée le même jour, et **appliquer** tout seuil annoncé par le guide (points par jour, distance maximale entre secteurs) ou le retirer du guide | MUST | Poser deux liaisons le même jour : refus motivé avec proposition de décaler au lendemain ; un seuil annoncé jamais vérifié est un défaut (EF-U-02) | `corrigé A26`, `prompt.txt` |
 
 ### 6-G Points d'intérêt (spots) et sous-points
 
@@ -403,6 +408,7 @@ Une modification de l'un d'eux exige une décision écrite (§12) et une note de
 | EF-J-04 | Un secteur sans hébergement **devra** être traité comme une journée de passage : le parcours avance d'un jour et le secteur occupe la journée suivante | MUST | Trois secteurs sans hébergement → trois jours de transit distincts, dans l'ordre de la liste | `guide`, RG-06 |
 | EF-J-05 | Un voyage minimal (nom, J0, extrémités, aucun secteur) **devra** rester ouvrable, affichable et exportable | MUST | Le carnet d'un voyage sans secteur s'imprime avec la liaison départ→arrivée | `corrigé` (robustesse) |
 | EF-J-06 | Chaque journée **devra** être identifiable par son numéro relatif (J+0…J+n) **et** sa date civile, dans la frise, les listes et le carnet | MUST | Aucun affichage de « undefined » ni de numéro de jour absent, y compris pour le dernier jour | `guide`, `corrigé` (numéros de jour non définis) |
+| EF-J-07 | Le moteur **devra** garantir que chaque journée du voyage est imputée à **un et un seul** secteur, et le vérifier après toute écriture structurante **comme après tout import** | MUST | Chaîne de 6 secteurs (6/3/1/1/1/1 nuits) avec un train d'une nuit entre Z0 et Z1 : Z1 démarre J+7, le voyage compte 15 journées, chacune de J+0 à J+14 porte exactement un secteur, aucune journée « hors secteur » | `corrigé A31`, INV-11, RG-34 |
 
 ### 6-K Carte et géovisualisation
 
@@ -480,7 +486,7 @@ Une modification de l'un d'eux exige une décision écrite (§12) et une note de
 
 | ID | Exigence | Prio | Critère d'acceptation | Origine |
 |---|---|---|---|---|
-| EF-Q-01 | Le système **devra** contrôler en permanence les huit familles de règles du §7 (RG-26…RG-33), sans jamais bloquer la saisie | MUST | Aucune anomalie n'empêche d'enregistrer ; le résumé affiche le nombre d'anomalies par gravité | `guide` |
+| EF-Q-01 | Le système **devra** contrôler en permanence les neuf familles de règles du §7 (RG-26…RG-34), sans jamais bloquer la saisie | MUST | Aucune anomalie n'empêche d'enregistrer ; le résumé affiche le nombre d'anomalies par gravité | `guide` |
 | EF-Q-02 | Le résultat du contrôle **devra** être recalculé après toute modification structurante et après tout import, jamais figé à l'ouverture | MUST | Créer un secteur sans hébergement met le compteur à jour immédiatement, dans les deux modes | `corrigé` (alertes figées en mode Voyageur) |
 | EF-Q-03 | Chaque anomalie **devra** porter : gravité, type, entité concernée, contexte (jour, secteur, hébergement) et cause déduite | MUST | Lire la liste sans ouvrir les fiches permet de comprendre quoi corriger et où | `guide` |
 | EF-Q-04 | Chaque anomalie **devra** proposer au moins une action corrective en un clic, adaptée au cas (changer de secteur, créer l'hébergement, augmenter le rayon, déplacer au lendemain, rattacher) | MUST | 100 % des types d'anomalies exposent une action ; aucune ligne « à corriger manuellement » sans bouton | OBJ-4, `nouveau` |
@@ -571,25 +577,46 @@ Les règles sont exprimées en pseudo-formules **indépendantes du langage**. El
 moteur métier : une seule implémentation, un jeu d'essai par règle (KPI-6, §15).
 
 Notations : `J0` = date de départ ; `Z[i]` = i-ème secteur dans l'ordre de la liste ; `nuits(Z)` = nuits de
-l'hébergement retenu du secteur ; `nab(T)` = nuits à bord du transit `T` ; `journee(x)` = index de journée
-(0 = jour de départ).
+l'hébergement retenu du secteur ; `L_i` = **liaison exécutée pour quitter** `Z[i]` (donc `Z[i]` → `Z[i+1]`) ;
+`nab(L)` = nuits à bord de la liaison `L` (0 si transit de jour) ; `journee(x)` = index de journée
+(0 = jour de départ). Une liaison est **nommée par sa zone d'origine** : `L_{i-1}` est la liaison qui
+**arrive** dans `Z[i]`.
 
 ### 7.1 Construction du calendrier (RG-01…RG-12)
 
 ```
-RG-01  arrivée(Z[0])            = J0
-       arrivée(Z[i>0])          = départ(Z[i-1]) + 1 jour
-RG-02  départ(Z[i])             = arrivée(Z[i]) + max(0, nuits(Z[i]) - nab(T_i))
-RG-03  départ(Z[i])             = arrivée(Z[i]) si nuit à bord >= nuits (seuil plancher)
-RG-04  durée_voyage             = (départ(Z[dernier]) + 1 jour) - J0        # en jours
-RG-05  liaison_i (avant Z[i])   : exécution = départ(Z[i-1]) + nab(T_i) ;
-                                  arrivée Z[i] = exécution + (nab(T_i) > 0 ? 0 : 1)
-RG-06  secteur sans hébergement : départ = arrivée + 1  (journée de passage)
+RG-01  arrivée(Z[0])            = J0 + nab(liaison d'accès à Z[0])
+       arrivée(Z[i>0])          = départ(Z[i-1]) + nab(L_{i-1})
+                                  # un transit de jour (nab = 0) n'ajoute ni ne retranche de journée :
+                                  # on est arrivé le jour même où l'on est reparti
+RG-02  départ(Z[i])             = arrivée(Z[i]) + max(1, nuits(Z[i]))
+                                  # une nuit à bord ne RETRANCHE jamais une nuit d'hôtel (PRES-05, EF-F-04)
+RG-03  abrogée (v1.1) — seuil plancher « départ = arrivée si nuit à bord >= nuits » : substituait les nuits
+       à bord aux nuits d'hôtel (contraire de PRES-05 et EF-F-04) et écrivait une seconde fois la règle de
+       RG-02 ; l'ambiguïté des deux écritures est la co-cause du défaut A31. Identifiant réservé, ne doit
+       pas être réemployé.
+RG-04  durée_voyage             = (départ(Z[dernier]) + 1 jour) - J0        # en jours, J+0 compris
+                                  la nuit à bord de la liaison de RETOUR n'ajoute pas de journée :
+                                  le voyage s'arrête au jour où l'on remonte à bord
+RG-05  comptage unique d'une nuit à bord : nab(L_i) n'entre dans le calendrier qu'au titre du DÉPART de
+       Z[i], zone d'origine de la liaison ; la zone d'arrivée ne l'additionne jamais une seconde fois.
+       exécution(L_i)           = départ(Z[i])
+       réveil après L_i         = départ(Z[i]) + nab(L_i) = arrivée(Z[i+1])
+       nuits_imputées(Z[i])     = nab(L_{i-1}) + nab(L_i)
+                                  # champ d'AFFICHAGE et de dispense d'anomalie (RG-22),
+                                  # jamais un incrément de date
+RG-06  secteur sans hébergement : nuits = 0 -> max(1, nuits) = 1 (RG-02) ; le secteur occupe une seule
+       journée, celle du lendemain de son arrivée (journée de passage, EF-J-04), et décale d'autant tous
+       les secteurs suivants. Écart assumé avec la v2.6, où un secteur à 0 nuit ne règne sur aucune
+       journée de la frise (il n'avance pas le calendrier)
 RG-07  ancre(Z[i])              = position(hébergement_retenu(Z[i]))
                                  sinon position(premier_point(Z[i]))
                                  sinon "secteur sans ancre" (aucune valeur par défaut)
 RG-08  journées(Z[i])           = [arrivée(Z[i]) .. départ(Z[i])]
+       jour partagé             : lorsque départ(Z[i-1]) = arrivée(Z[i]) (transit de jour), la journée est
+                                  imputée au secteur SORTANT Z[i-1] ; Z[i] l'affiche comme « jour d'arrivée »
 RG-09  journées du voyage       = J0 .. départ(Z[dernier])          # J+0 .. J+n
+                                  chaque j de 0..n est imputé à un et un seul secteur (INV-11, RG-34)
 RG-10  date(j)                  = J0 + j jours, en calendrier civil local
 RG-11  plage(j)                 = départ_effectif(j) .. (départ_effectif(j)
                                  + durées_transit(j) + durées_visite(j))
@@ -597,9 +624,19 @@ RG-12  ordre_initial(j)         = ordre d'ajout des points à la journée, incha
                                  tant que l'utilisateur ne déplace rien
 ```
 
-Trois conséquences opposables : la durée du voyage ne dépend **jamais** du nombre de points d'intérêt
-(RG-04, `PRES-02`) ; changer `J0` ne touche aucune donnée structurelle (RG-10, `PRES-01`) ; une nuit à bord
-se substitue aux nuits d'hôtel sans jamais les effacer (RG-02, RG-05, `PRES-05`).
+Quatre conséquences opposables :
+
+1. la durée du voyage ne dépend **jamais** du nombre de points d'intérêt (RG-04, `PRES-02`) ;
+2. changer `J0` ne touche aucune donnée structurelle (RG-10, `PRES-01`) ;
+3. **une nuit à bord est comptée une seule fois**, au départ de sa zone d'origine : elle ne se substitue à
+   aucune nuit d'hôtel, ne se retranche d'aucune d'elles, et ne décale jamais deux fois le calendrier
+   (RG-02, RG-05, `PRES-05`, `corrigé A31`) ;
+4. le calendrier est **dense** : aucune journée ne reste sans secteur et aucune n'en porte deux
+   (RG-08, RG-09, `INV-11`, `RG-34`, `EF-J-07`).
+
+Le passage de `+1 jour` par transit (v1.0, `RG-01`) à `+ nab` (v1.1) est **volontaire** : la convention du
+jour partagé est la seule qui rende un aller-retour export → import idempotent (`EF-T-09`) et qui n'invente
+aucun jour à la migration (`§8.4`).
 
 ### 7.2 Géographie, routage et valeurs affichées (RG-13…RG-20)
 
@@ -649,7 +686,9 @@ moteur refuse de router, ou l'inverse. La table est **déclarative** et testée 
 RG-21  un point appartient à : une journée  OU  un transit  OU  rien   (exclusion stricte)
        un sous-point hérite du rattachement de son parent ; un parent peut être sur un transit
        et ses sous-points répartis sur des journées -> interdit, anomalie RG-32
-RG-22  nuits_à_bord(T_i) >= nuits(Z_i) -> pas d'anomalie "hébergement manquant" pour Z_i
+RG-22  aucun hébergement retenu dans Z[i]  ET  nuits_imputées(Z[i]) = 0  -> anomalie "hébergement
+       manquant" pour Z[i] ; nuits_imputées(Z[i]) > 0 la dispense (RG-05)
+       la dispense n'efface et ne réduit AUCUNE nuit d'hôtel (RG-02) : elle ne concerne que l'anomalie
 RG-23  numérotation : parent = numéro d'ordre ; sous-points = "ordre.lettre" dans l'ordre
        d'enregistrement ; un sous-point affecté seul garde son numéro avec mention
        "(parent : n)"
@@ -660,7 +699,7 @@ RG-25  identifiant interne : 13 caractères alphanumériques minuscules, unique 
        import : identifiant absent -> attribué ; non conforme -> réécrit et consigné (EF-T-07)
 ```
 
-### 7.4 Anomalies de cohérence (RG-26…RG-33)
+### 7.4 Anomalies de cohérence (RG-26…RG-34)
 
 Trois gravités : **bloquante** (rouge, le résultat est faux), **à vérifier** (orange, le résultat est
 doutant), **information** (bleue, marge de progression). Chaque ligne **doit** exposer au moins une action
@@ -668,7 +707,7 @@ corrective (EF-Q-04).
 
 | ID | Anomalie | Gravité | Déclencheur exact | Corrections proposées en un clic |
 |---|---|---|---|---|
-| RG-26 | Secteur sans hébergement | bloquante | aucun hébergement retenu **et** `nuits_à_bord(T_i) < nuits(Z_i)` | créer l'hébergement · déclarer une nuit à bord · supprimer le secteur |
+| RG-26 | Secteur sans hébergement | bloquante | aucun hébergement retenu **et** `nuits_imputées(Z[i]) = 0` (RG-22) | créer l'hébergement · déclarer une nuit à bord · supprimer le secteur |
 | RG-27 | Hébergement à zéro nuit | à vérifier | `nuits = 0` sur un secteur qui en attend au moins une | régler les nuits · basculer le secteur en passage · supprimer l'hébergement |
 | RG-28 | Point hors secteur | à vérifier | `distance(p, ancre) > rayon_confort` (RG-13) | rattacher au secteur le plus proche · augmenter le rayon · créer un secteur |
 | RG-29 | Point sans position | bloquante | coordonnées absentes ou hors domaine | rechercher l'adresse · pointer sur la carte · garder non affecté |
@@ -676,6 +715,7 @@ corrective (EF-Q-04).
 | RG-31 | Journée surchargée | à vérifier | `durée_transit + Σ durées_visites > amplitude_disponible` (RG-16) | reporter une étape au lendemain · retirer une étape · avancer le départ · réduire une durée |
 | RG-32 | Rattachement double | bloquante | un point sur une journée **et** un transit, ou sur deux journées (RG-21) | garder la journée · garder le transit · dupliquer le point |
 | RG-33 | Ordre de passage incohérent | bloquante | index hors plage, dupliqué ou point absent du jour déclaré (RG-12) | renuméroter proprement · supprimer l'occurrence orpheline |
+| RG-34 | **Journée sans secteur ou doublement imputée** | bloquante | `journee(j)` ne renvoie **aucun** secteur, ou en renvoie plusieurs, pour un `j` de `0..durée-1` (RG-08, RG-09, `INV-11`) | réviser les nuits à bord du secteur · régler les nuits de l'hébergement · supprimer le secteur vide · vérifier l'ordre de la liste |
 
 ### 7.5 Interdits transverses (résumé opposable)
 
@@ -684,11 +724,14 @@ corrective (EF-Q-04).
 2. **Jamais** déduire silencieusement un rattachement, un secteur ou une date : toute déduction est affichée
    comme proposition et réversible (EF-I-01, RG-13).
 3. **Jamais** présenter une valeur estimée comme calculée (RG-15, `écart EG-2`).
-4. **Jamais** écrire une date calculée dans le stockagedes données du voyage : le calendrier est dérivable
+4. **Jamais** écrire une date calculée dans le stockage des données du voyage : le calendrier est dérivable
    en permanence (EF-J-01, `PRES-01`).
 5. **Jamais** appliquer un traitement différent selon le mode d'affichage : le contrôle de cohérence, le
    calendrier et les totaux sont les mêmes dans les deux modes (EF-Q-08).
 6. **Jamais** modifier l'état de l'application avant la fin de la validation d'une donnée (EF-S-02, `corrigé A5`).
+7. **Jamais** compter deux fois la même nuit à bord, ni au départ et à l'arrivée, ni l'imputer à deux
+   secteurs dans un badge, une liste ou le carnet : une nuit à bord appartient à la **liaison**, pas aux
+   secteurs qu'elle relie (RG-05, `corrigé A31`).
 
 ## 8. Modèle de données cible
 
@@ -742,8 +785,9 @@ corrective (EF-Q-04).
 | INV-8 | Aucun champ texte ne contient de balisage ou de protocole de script | EF-V-01, DON-14 |
 | INV-9 | Le document ne contient ni état d'interface, ni cache de calcul, ni clé de service | DON-09, DON-12 |
 | INV-10 | Les totaux affichés (jours, kilomètres, anomalies) sont reproductibles à partir des seules données stockées | EF-R-03, RG-20 |
+| INV-11 | Chaque journée `J+0..J+n` est imputée à **un et un seul** secteur : ni trou, ni double imputation, y compris après import | RG-08, RG-09, RG-34, EF-J-07 |
 
-Un import **doit** exécuter les dix contrôles ; une écriture utilisateur **doit** en exécuter au moins ceux
+Un import **doit** exécuter les onze contrôles ; une écriture utilisateur **doit** en exécuter au moins ceux
 qui la concernent (anti-régression : la v2 ne contrôlait qu'une référence sur dix).
 
 ### 8.4 Migration depuis le format v2
@@ -1033,7 +1077,7 @@ usages      │ créer/modifier secteur · hébergement · liaison│  orchestra
                                    │ utilise
             ┌──────────────────────▼────────────────────────┐
 domaine     │ calendrier RG-01…RG-12 · géographie RG-13…RG-20│  pur, sans écran, sans réseau,
-            │ affectations RG-21…RG-25 · règles RG-26…RG-33  │  sans stockage, 100 % testable
+            │ affectations RG-21…RG-25 · règles RG-26…RG-34  │  sans stockage, 100 % testable
             │ palette accessible · formats et validations    │
             └───────┬──────────────────────────────┬─────────┘
                     │                              │
@@ -1066,25 +1110,26 @@ Quatre contraintes de conception, opposables quel que soit le choix technique :
 | Risque principal | dispersion si la découpe en modules est lâche | dépendance et artefact compilé | complexité du pré-cache de tuiles |
 | **Recommandation** | base retenue | écart à justifier | **A + éléments de C** (manifeste, ressources locales, pré-cache en mode installé) |
 
-## 13. Traçabilité anti-régression : les 23 constats de la v2
+## 13. Traçabilité anti-régression : les 31 constats de la v2
 
 Le tableau est la **liste de contrôle de sortie** : une version n'est pas recevable si une ligne reste sans
 exigence, ou si l'exigence citée n'existe pas. Colonne « type » : 🔴 P1 (sécurité ou perte de données),
-🟠 P1-P2 (fiabilité), 🟡 P2-P3 (confort, cohérence).
+🟠 P1-P2 (fiabilité), 🟡 P2-P3 (confort, cohérence). Une ligne **close dans la v2.6** reste au registre : elle
+devient une non-régression à ne pas rouvrir.
 
-### 13.1 Constats de réalisation de la v2 (A1…A23)
+### 13.1 Constats de réalisation de la v2 (A1…A31)
 
 | # | Constat v2 (résumé) | Type | Exigences v3 qui le ferment | Test |
 |---|---|---|---|---|
 | A1 | Aucun échappement des données utilisateur (`innerHTML`, `href`) : exécution possible à l'ouverture d'un fichier tiers | 🔴 P1 | EF-V-01, EF-V-02, EF-V-07, EF-G-03, EF-E-06, DON-14, ENF-SEC-01/02 | FIX-05 |
-| A2 | Sélecteur de fichier annonçant `.pvi/.zip/.json` alors que seul le ZIP est traité | 🔴 P1 | EF-T-02, CTR-07, INT-11 | FIX-01 |
+| A2 | Sélecteur de fichier annonçant `.pvi/.zip/.json` alors que seul le ZIP est traité | 🔴 P1 · **clos en v2.6** | EF-T-02, CTR-07, INT-11 | FIX-01 |
 | A3 | Import sans confirmation ni sauvegarde de secours : perte du voyage en cours | 🔴 P1 | EF-T-03, EF-S-06, EF-S-07, CTR-03, CTR-06, INT-25 | FIX-01, FIX-03 |
 | A4 | Écriture en stockage jamais attendue ni rattrapée : perte silencieuse au quota | 🟠 P1 | EF-S-02, EF-S-03, EF-S-08, EF-O-02, ENF-REL-01/02/06, DR-06 | FIX-08 |
 | A5 | Conversion non contrôlée des coordonnées : `NaN` persisté, marqueurs et distances cassés | 🟠 P1 | EF-L-02, EF-G-01, EF-E-05, EF-D-01, EF-F-05, EF-C-04, DON-03, INV-2, RG-29 | FIX-06 |
 | A6 | Invalidation globale du cache à chaque micro-modification : N+M requêtes séquentielles | 🟠 P2 | EF-M-03, EF-M-04, EF-M-05, RG-17, KPI-3 | TST-10 |
 | A7 | Drapeau « cache périmé » écrit six fois, jamais lu : aucune alerte de durées obsolètes | 🟠 P2 | EF-T-06, EF-M-06, INT-02 | FIX-01 |
 | A8 | Identifiants `préfixe_<horodatage>` : collisions possibles sur les créations en série | 🟡 P2 | RG-25, EF-T-07, DON-05, INV-4 | TST-15 |
-| A9 | Nuits lues uniquement sur le premier hébergement de la liste | 🟡 P2 | EF-E-03, RG-03, RG-07, INV-4 | TST-03 |
+| A9 | Nuits lues uniquement sur le premier hébergement de la liste | 🟡 P2 | EF-E-03, RG-02, RG-07, INV-4 | TST-03 |
 | A10 | Fichier mort de 373 lignes, trois paires de fonctions homonymes, masquages silencieux | 🟡 P2 | EF-A-04, EF-J-02, ENF-MAINT-02/03/04 | TST-22 |
 | A11 | Fuseau déduit de la longitude, heure d'été approchée par mois : heures de soleil fausses hors Europe | 🟡 P2 | EF-N-04, EF-N-05, ENF-L10N-03 | FIX-07 |
 | A12 | Manifeste et service worker référencés mais absents : installation et hors-ligne réel impossibles | 🟡 P2 | DR-01, DR-02, EF-V-05, ENF-OFF-02/03, EF-O-05 | FIX-02 |
@@ -1097,12 +1142,28 @@ exigence, ou si l'exigence citée n'existe pas. Colonne « type » : 🔴 P1 (s�
 | A19 | Carnet : une seule liaison affichée par jour, points de la journée et de la liaison concaténés (jour à deux liaisons amputé, point en double) | 🟡 P3 | EF-R-03, EF-R-04, RG-19, RG-21 | TST-19 |
 | A20 | Accessibilité absente : aucun attribut `aria-*`, `role`, `alt`, `tabindex`, pas de fermeture par Échap, pas de piège à focus, étiquettes non reliées aux champs | 🟡 P3 | EF-W-01…EF-W-04, EF-U-04, ENF-A11Y-01…06, INT-21/22/26 | TST-14 |
 | A21 | Conversion Markdown → HTML injectée sans assainissement ; fichier d'aide injecté tel quel | 🟡 P3 | EF-V-01, EF-U-01, DON-14, ENF-SEC-01 | FIX-05 |
-| A22 | Import non défensif : parcours des listes avant normalisation, erreur masquée en message générique | 🟠 P2 | EF-T-04, EF-T-05, EF-U-06, EF-V-03, ENF-SEC-04, ENF-REL-05 | FIX-01, FIX-06 |
+| A22 | Import non défensif : parcours des listes avant normalisation, erreur masquée en message générique | 🟠 P2 · **clos en v2.6** | EF-T-04, EF-T-05, EF-U-06, EF-V-03, ENF-SEC-04, ENF-REL-05 | FIX-01, FIX-06 |
 | A23 | Constante de séparation des couleurs morte : la valeur effective est figée en dur, deux « vérités » de palette coexistent | 🟡 P3 | EF-D-03, EF-D-04, EF-D-07, EF-W-04, ENF-A11Y-03, ENF-MAINT-05 | TST-17 |
+| A24 | Réparation automatique annoncée mais jamais branchée : la liste des références croisées manquantes est produite, aucun appelant ne la consomme (aucune commande de correction en un clic) | 🟡 P2 | EF-Q-03, EF-Q-04, EF-T-05, CTR-03, EF-I-09, INT-11 | TST-16 |
+| A25 | Chemins chauds jamais mémoïsés : reconstruction complète à chaque frappe, lecture de journée recomputée journée × secteur, aucune invalidation fine par clé de comparaison | 🟡 P2 | ENF-PERF-02/03/04/06, ENF-MAINT-01, EF-J-03, KPI-6 | TST-21 |
+| A26 | Règles contractuelles jamais appliquées à l'écriture : une seule liaison par jour (filtrée seulement en lecture), nombre max de points par jour, distance max entre secteurs ; deux sources de vérité de la distance d'un jour | 🟠 P2 | EF-F-10, EF-F-01, EF-Q-09, EF-M-07, EF-U-02 | TST-25 |
+| A27 | API fantômes et gardes silencieux : fonction appelée jamais définie (thème du fond de carte), garde `typeof window` incohérent d'un appel à l'autre, trois constantes jamais lues | 🟡 P3 | EF-A-04, ENF-MAINT-03/04, EF-K-09, EF-U-06 | TST-22 |
+| A28 | ≈ 90 lignes de logique d'autocomplétion écrite mais jamais branchée : le composant n'est atteignable par aucune interface | 🟡 P3 | ENF-MAINT-03, EF-A-04, KPI-4 | TST-22 |
+| A29 | Couleur « défensive » tirée au hasard (`Math.random()`) dans le regroupement cartographique : deux affichages du même voyage peuvent diverger | 🟡 P3 | EF-D-03, PRES-10, ENF-A11Y-02/03, ENF-MAINT-05 | TST-14 |
+| A30 | Profil de calcul de la plage horaire d'une journée forcé en « Voiture » quel que soit le mode déclaré ; prorata de durée appliqué sans le dire quand le calcul ne couvre que la moitié d'une longue liaison | 🟡 P3 | EF-M-06, EF-M-09, RG-14, RG-15, §7.2.1 | TST-08 |
+| A31 | **Nuit à bord comptée deux fois** : le décalage d'une même nuit appliqué à chaque lecture de la liaison, et non une seule fois à l'avancement du calendrier ; une journée était sautée, que plus aucun secteur ne revendiquait (« hors secteur ») | 🟠 P1 · **clos en v2.6** | RG-01, RG-02, RG-05, RG-08, RG-09, RG-34, INV-11, EF-J-01, EF-J-07, EF-F-04, PRES-05 | TST-24, FIX-11 |
 
-**Bilan** : 23 constats sur 23 disposent d'au moins une exigence normative et d'un test de recette ; les trois
-constats 🔴 P1 (A1, A2, A3) sont traités dans le premier lot de livraison (§14, MST-1), conformément à l'ordre
-de traitement conseillé par la rétro-conception (A1 → A22 → A2 → A3, puis A4/A5, puis A6/A7/A15).
+**Bilan** : 31 constats sur 31 disposent d'au moins une exigence normative et d'un test de recette. Trois sont
+**déjà clos dans la v2.6** et ne sont plus ici que des non-régressions à ne pas rouvrir : **A2** et **A22**
+(chaîne d'import réécrite — filtre d'extension unique, validation de schéma par domaine, identifiants
+régénérés à l'import, `null` distinct de `0`), **A31** (nuit à bord comptée **une seule fois**, `RG-05` et
+`EF-J-07`).
+
+L'ordre de traitement conseillé par la rétro-conception est repris en §14 : **A1** d'abord (aucun échappement
+en sortie), puis **A3** (import destructeur), **A4** (sauvegarde atomique) et **A5** (frontière de validation),
+puis **A6 / A7 / A15 / A24 / A26 / A28 / A31** (moteur, cache, cohérence et règles contractuelles), puis
+**A10 / A25** (hygiène du code et chemins chauds). Les deux 🔴 P1 encore ouvertes en v2.6 — **A1** et **A3** —
+sont traitées dès le premier lot (§14, MST-1).
 
 ### 13.2 Écarts entre les documents d'intention et la réalisation v2 (EG-1…EG-6)
 
@@ -1124,7 +1185,8 @@ Le §5 (PRES-01…PRES-13) est le contrat métier ; six points sont particulièr
 
 1. la **distinction des deux modes** (Concepteur / Voyageur) et la permanence de la frise des jours ;
 2. la **numérotation parent / sous-point** (`3`, `3.a`, `3.b`) telle que le guide l'explique ;
-3. la **substitution nuit à bord / hébergement** sans effacement (RG-22) ;
+3. la **dispense d'anomalie « hébergement manquant »** accordée à une nuit à bord, sans aucun effacement ni
+   réduction des nuits d'hôtel (`RG-22`, `RG-05`) ;
 4. la **palette à garantie de distinction** et le fait que l'utilisateur puisse forcer une couleur ;
 5. l'**absence de date stockée** : tout le calendrier reste dérivable (EF-J-01) ;
 6. le **calcul d'abord à vol d'oiseau**, le calcul routier restant à la demande (EF-M-01, EF-M-03).
@@ -1138,13 +1200,13 @@ défaut, même si elle améliore autre chose.
 
 | ID | Lot | Contenu | Exigences closes | Critère de sortie |
 |---|---|---|---|---|
-| MST-1 | **Frontière de confiance** | sortie échappée partout, validation de schéma, import défensif avec rapport et confirmation, limites de taille, chemins d'import réels | EF-V-01…03, EF-T-02…05, CTR-02/03, ENF-SEC-01/04 | FIX-01 et FIX-05 sans défaut ; aucune sortie HTML alimentée par une donnée (A1, A2, A3, A5, A21, A22) |
-| MST-2 | **Moteur** | calendrier RG-01…RG-12, géographie RG-13…RG-20, affectations RG-21…RG-25, registre déclaratif (DR-09), modèle §8 | EF-I, EF-J, EF-M, §8, ENF-MAINT-01/02 | 100 % des règles du §7 testées hors interface (TST-01…TST-09) ; aucune micro-modification n'invalide le cache entier (A6) |
+| MST-1 | **Frontière de confiance** | sortie échappée partout, validation de schéma, import défensif avec rapport et confirmation, limites de taille, chemins d'import réels | EF-V-01…03, EF-T-02…05, CTR-02/03, ENF-SEC-01/04 | FIX-01 et FIX-05 sans défaut ; aucune sortie HTML alimentée par une donnée (A1, A3, A5, A21 ; A2 et A22 déjà clos en v2.6 — à ne pas rouvrir) |
+| MST-2 | **Moteur** | calendrier RG-01…RG-12 dont **comptage unique des nuits à bord** (RG-05) et **densité du calendrier** (RG-34), géographie RG-13…RG-20, affectations RG-21…RG-25, registre déclaratif (DR-09), modèle §8 | EF-I, EF-J, EF-M, EF-F-10, §8, ENF-MAINT-01/02, ENF-PERF-02/03 | 100 % des règles du §7 testées hors interface (TST-01…TST-09, TST-24, TST-25) ; aucune micro-modification n'invalide le cache entier (A6, A25) ; une nuit à bord jamais comptée deux fois (A31) |
 | MST-3 | **Intégrité des données** | écriture attendue et atomique, indicateur d'état, annulation/rétablissement, points de restauration, magasin de médias, quota | EF-S, EF-O, ENF-REL-01…06, DR-06 | FIX-03 et FIX-08 sans défaut ; aller-retour idempotent (A4, A17) |
-| MST-4 | **Cohérence et aide** | panneau d'anomalies, actions correctives unitaires et en lot, assistant, diagnostic, aide hors connexion | EF-Q, EF-U, §7.4 | TST-12 et TST-16 ; chaque anomalie porte une action, KPI-3 à 100 % (A7, A16) |
-| MST-5 | **Interface et modes** | écrans INT-01…INT-13, mode Voyageur, frise, carte complète, palette accessible, carnet | EF-B…EF-H, EF-K, EF-N, EF-P, EF-R, INT | parcours CJ-1…CJ-6 joués de bout en bout (A9, A13, A18, A19, A23) |
+| MST-4 | **Cohérence et aide** | panneau d'anomalies, **réparation automatique branchée sur la liste des orphelins**, actions correctives unitaires et en lot, assistant, diagnostic, aide hors connexion | EF-Q, EF-U, §7.4 | TST-12 et TST-16 ; chaque anomalie porte une action, KPI-3 à 100 % (A7, A16, A24) |
+| MST-5 | **Interface et modes** | écrans INT-01…INT-13, mode Voyageur, frise, carte complète, palette accessible, carnet | EF-B…EF-H, EF-K, EF-N, EF-P, EF-R, INT | parcours CJ-1…CJ-6 joués de bout en bout (A9, A13, A18, A19, A23, A29) |
 | MST-6 | **Accessibilité et hors-ligne** | WCAG AA (DR-10), ressources locales, pré-cache, préparation terrain, vocabulaire par clé | §6-W, ENF-A11Y, ENF-OFF, ENF-L10N | FIX-02, FIX-07, TST-11, TST-14, TST-17 (A11, A12, A14, A20) |
-| MST-7 | **Migration et compatibilité** | table §8.4, versionnement, registre de voyages (DR-03), archive v3 (CTR-01) | §8.4, CTR-01/06/07, EF-A, EF-T-08/09 | FIX-10 + reprise réussie des fichiers v2 de test (A8, A10, A15) |
+| MST-7 | **Migration et compatibilité** | table §8.4, versionnement, registre de voyages (DR-03), archive v3 (CTR-01), assainissement du code (fichiers orphelins, API fantômes, fonctions dupliquées) | §8.4, CTR-01/06/07, EF-A, EF-T-08/09 | FIX-10 + reprise réussie des fichiers v2 de test et de FIX-11 (A8, A10, A15, A27, A28) |
 
 ### 14.2 Règles de séquencement
 
@@ -1186,6 +1248,7 @@ après MST-2 et MST-3, les chiffres affichés sont justes ; ce n'est qu'à parti
 | FIX-08 | **Médias et quota** | 200 photos, quota simulé saturé, aperçu masqué à l'enregistrement, export au-delà de la limite | A4, A17, EF-O-01…07, ENF-REL-06 |
 | FIX-09 | **Charge** | 18 secteurs, 30 jours, 300 points, 40 photos, 1 200 entrées de cache | §11.1 (toutes mesures), §8.5 |
 | FIX-10 | **Migration** | les 5 fichiers v2 du dépôt + 3 archives v1 reconstituées + 1 archive v3 | §8.4, CTR-07, TST-20 |
+| FIX-11 | **Cas réel de nuit** | `georgie_armenie.pvi` : 6 secteurs (6/3/1/1/1/1 nuits) pour 14 nuits, **train de nuit d'une nuit** entre le premier secteur (Tbilissi) et le second (Erevan), 30 points rattachés ; J0 = 02/05/2027 | A31, RG-01, RG-05, RG-09, INV-11, EF-J-07, TST-24 |
 
 ### 15.2 Cas de recette (TST-)
 
@@ -1214,13 +1277,16 @@ après MST-2 et MST-3, les chiffres affichés sont justes ; ce n'est qu'à parti
 | TST-21 | Dépassement des capacités annoncées | §8.5 | refus ou pagination motivés, aucun gel de l'interface |
 | TST-22 | Contrôle statique du code | ENF-MAINT-02/03/04/05 | 0 fichier orphelin, 0 fonction homonyme masquée, 0 règle écrite deux fois |
 | TST-23 | Alignement du guide embarqué | §13.2 (EG-1…EG-6), EF-U-02 | chaque ligne du registre est close, guide corrigé ou exigence appliquée |
+| TST-24 | **Chaîne de nuits à bord** sur FIX-11 et ses variantes : nuit d'une nuit entre deux secteurs, train de 2 nuits, transit de jour, nuit à bord dès la liaison d'accès, nuit à bord sur la liaison de retour | RG-01, RG-02, RG-05, RG-08, RG-09, RG-34, INV-11, EF-J-01, EF-J-07, PRES-05 | Erevan (2ᵉ secteur) démarre J+7 = 09/05/2027 ; 15 journées et 15 pastilles ; chaque J+0…J+14 porte **exactement un** secteur, aucune journée « hors secteur » ; un train de 2 nuits décale de **+2 jours et non +4** ; un transit de jour ne décale de rien ; la nuit du retour ne crée pas de 16ᵉ journée |
+| TST-25 | Deux liaisons posées le même jour, puis contrôle des seuils annoncés (points max par jour, distance max entre secteurs) | EF-F-10, EF-Q-09, RG-21, §13.2 | refus à l'écriture motivé avec proposition de décaler au lendemain ; tout seuil annoncé est appliqué, ou retiré du guide |
 
 ### 15.3 Conditions de publication
 
 La v3 est publiée quand, **et seulement quand** :
 
-1. les 23 lignes du §13.1 et les 6 lignes du §13.2 sont closes et vérifiées par le test indiqué ;
-2. les 23 cas de §15.2 et les 10 jeux de §15.1 sont exécutés, résultats consignés dans le dossier de recette ;
+1. les 31 lignes du §13.1 et les 6 lignes du §13.2 sont closes et vérifiées par le test indiqué — les lignes
+   marquées « clos en v2.6 » (A2, A22, A31) sont reverifiées en **non-régression**, elles ne rouvrent pas ;
+2. les 25 cas de §15.2 et les 11 jeux de §15.1 sont exécutés, résultats consignés dans le dossier de recette ;
 3. les 7 indicateurs de §1.3 sont au vert (KPI-1 à KPI-7), mesures relevées sur FIX-09 ;
 4. les six parcours CJ-1…CJ-6 sont jouables sur un téléphone, hors connexion, sans souris ;
 5. la liste des dérogations accordées (arbitrages §12 retenus contre l'avis du cahier, exigences SHOULD non
