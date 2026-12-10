@@ -345,7 +345,7 @@
 
   <div id="transitModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
     <form id="transitForm" onsubmit="saveTransit(event)" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl max-w-md w-full p-6 text-slate-800 dark:text-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
-      <h3 id="transitModalTitle" class="text-base font-bold">Éditer le Transit / Déplacement</h3>
+      <h3 class="text-base font-bold">Éditer le Transit / Déplacement</h3>
       <input type="hidden" id="transitId">
       <div>
         <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Titre de l'étape / Transit</label>
@@ -432,14 +432,8 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rattachement (lecture seule ici)</label>
-        <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
-          <span id="spotAttachLabel" class="text-xs text-slate-700 dark:text-slate-200 truncate">Aucun rattachement — point libre</span>
-          <button type="button" id="spotAttachButton" class="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200">
-            <i class="fa-solid fa-right-left mr-1"></i>Changer…
-          </button>
-        </div>
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Enregistrer ne modifie jamais le rattachement : il se choisit dans une tournée, sur un trajet ou depuis la banque.</p>
+        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rattachement</label>
+        <p class="text-[10px] text-slate-500 dark:text-slate-400">Il ne se choisit pas ici : enregistrez d’abord le point, puis rattachez-le dans une tournée, sur un trajet ou depuis la banque.</p>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -568,14 +562,8 @@
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rattachement (lecture seule ici)</label>
-        <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2">
-          <span id="bpAttachLabel" class="text-xs text-slate-700 dark:text-slate-200 truncate">Aucun rattachement — point libre</span>
-          <button type="button" id="bpAttachButton" class="shrink-0 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200">
-            <i class="fa-solid fa-right-left mr-1"></i>Changer…
-          </button>
-        </div>
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">Enregistrer ne modifie jamais le rattachement : il se choisit dans une tournée, sur un trajet ou depuis la banque.</p>
+        <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Rattachement</label>
+        <p class="text-[10px] text-slate-500 dark:text-slate-400">Il ne se choisit pas ici : enregistrez d’abord le bon plan, puis rattachez-le dans une tournée, sur un trajet ou depuis la banque.</p>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -709,33 +697,9 @@
     </div>
   </div>
 
-  <!-- JavaScript : Bascule de thème -->
-  <script>
-    function updateThemeUI() {
-      const isDark = document.documentElement.classList.contains('dark');
-      const icon = document.getElementById('themeToggleIcon');
-      if (icon) {
-        if (isDark) {
-          icon.className = 'fa-solid fa-moon text-indigo-400';
-        } else {
-          icon.className = 'fa-solid fa-sun text-amber-500';
-        }
-      }
-    }
-
-    function toggleTheme() {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.setItem('pvi-theme', isDark ? 'dark' : 'light');
-      updateThemeUI();
-
-      // Mettre à jour les tuiles du fond de carte Leaflet si disponible
-      if (typeof updateMapTileLayer === 'function') {
-        updateMapTileLayer();
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', updateThemeUI);
-  </script>
+  <!-- Bascule de thème : updateThemeUI() et toggleTheme() sont définies dans ui.js.
+       La copie inline de ce bloc était masquée à l'exécution (ui.js est chargé après),
+       et window.onload dans ui.js appelle déjà updateThemeUI() : rien n'est perdu. -->
 
   <!-- 1. État global et utilitaires -->
   <script src="state.js"></script>

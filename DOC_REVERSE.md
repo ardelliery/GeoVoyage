@@ -396,6 +396,8 @@ l'avertissement en tête de ce document.
    lèverait une exception. Le harnais verrouille cet état : le bloc doit rester
    auto-contenu (aucune de ces mentions hors du bloc, ni dans `pvi.html`, `ui.js`, `state.js`)
    et les deux shims doivent continuer à déléguer.
+   **Depuis la passe §9.9 : le bloc est supprimé** et le verrou inversé — le harnais interdit
+   désormais sa réapparition, `openAttachPicker` restant seul point d'entrée du rattachement.
 
 
 ### 9.7 Passe A1 — vague 1 : une frontière de confiance dans le code (décembre 2026)
@@ -454,6 +456,8 @@ mais `help.html` reste injecté tel quel — fichier livré, même frontière de
 A21 n'est donc que **partiellement** clos. Le code mort (`_v24PeigneSpotSansAppel`,
 `_v24PeigneBpSansAppel`, `ui.planning.js`) garde ses schémas pré-A1 et reste le dernier vecteur de A1
 tant qu'il n'est pas supprimé — la décision de purge (supprimer ou archiver) est laissée ouverte.
+*(Note de la passe §9.9 : le peigne est depuis supprimé, avec ses copies de `search*Address` dans
+`map.js` ; il ne reste que `ui.planning.js`, non chargé, en-tête « hors service ».)*
 
 **Mesures.** `state.js` 1 809 → 1 939 lignes ; `ui.js` 2 134 → 2 192 ; `map.js` 370 → 479 ;
 `modals.js` 1 848 → 1 863. Occurrences de `onclick=` dans les gabarits : 99 → 47 (les trois fabricants
@@ -516,4 +520,71 @@ hostile et sur la forme entière de chaque `dayCid` rendu. Re-exécutés le 2026
 trous restants n'étaient pas dans une catégorie oubliée du plan de lavage, mais dans un fichier **oublié du
 contrôle automatique** — l'angle mort était le harnais, pas le code. Avant de déclarer une frontière de
 confiance close, demander au test **ce qu'il ne voit pas**.
+
+
+
+### 9.9 Passe « restauration puis purge » — une action muette et ce qu'elle traînait (2026-12-10)
+
+**Leçon d'ouverture.** La modale des bornes (départ / arrivée) avait gardé son gabarit mais perdu
+ses comportements, et **aucun cas de harnais ne testait `saveEndpoint`** : la régression était
+invisible depuis plusieurs passes, alors même que §9.5 racontait l'histoire d'une édition « devenue
+orpheline ». Un fichier qui s'ouvre n'est pas une fonction qui écrit.
+
+**Rétabli (avec preuve).**
+- `saveEndpoint()` — `modals.js:571` : le nom est `trim()`**é** et le nom vide est refusé ; le champ
+  de coordonnée **vidé** est refusé *avant* `finiteCoords()` (`Number('')` vaut `0`, la borne partait
+  donc en mer) ; les valeurs sont bornées à ±90 / ±180 puis arrondies à 6 décimales, la même
+  granularité que le pointage carte ; en cas d'accord seulement viennent `invalidateRouteCache()`,
+  `closeModal()`, `renderApp()`, `saveToLocalStorage()`.
+- `startMapPickEndpoint()` — `map.js:110` : met le nom saisi de côté dans `endpointPickName` **avant**
+  `closeModal()`, qui vidait le formulaire ; `onMapClick()` (`map.js:131`) reprend cette mise de côté,
+  n'écrit **rien** si la coordonnée cliquée n'est pas finie, et `cancelMapPick()` l'oublie.
+- `renderEndpointRow()` — `ui.js:654` : une borne sans coordonnées lisibles affiche une ligne propre,
+  plus jamais `NaN` ou `undefined`.
+
+**Purgé.** Les noms ci-dessous n'existent plus dans `pvi.html`, `state.js`, `map.js`, `modals.js`,
+`ui.js` (le harnais le vérifie, commentaires exclus) :
+
+| Supprimé | Nature |
+|---|---|
+| `getContainerItemIds`, `dayCidsWithItems` | primitives `state.js` remplacées par `getContainerSequence` / `attachedContainerIds` |
+| `MIN_DELTA_E` | clé de `ZONE_PALETTE` jamais relue (le seuil réel est ailleurs) |
+| `loadDemoData` | jeu de démonstration PROVENCE, plus aucun bouton ne l'appelait |
+| `clearRouteCache` | simple alias de `invalidateRouteCache` |
+| `toggleTransitNight` | écriture v1 de `customTransits` ; le vivant passe par la modale transit |
+| `unassignSpot`, `unassignBonPlan` | alias de `attachDetach`, plus aucun appelant |
+| le « peigne » v1 (`_v24Peigne*SansAppel`, `select*_Target`, `filter*TargetOptions` et leurs 8 ids) | bloc garé de §9.5, devenu ~100 lignes et 3 fabricants de HTML non échappé |
+| 4 copies locales de `search*Address` dans `map.js` | **jamais exécutées** : `modals.js` est chargé après et les masquait ; seul le quatuor de `modals.js` court |
+| le `<script>` de bascule de thème dans `pvi.html` | `updateThemeUI` / `toggleTheme` y étaient redéfinies puis écrasées par `ui.js` |
+| l'appel à `updateMapTileLayer` | fonction **jamais définie** nulle part : le `typeof` garde-fou ne protégeait qu'un dead code |
+| le bloc « Rattachement (lecture seule) » des modales spot / bon plan | `spotAttachLabel` affichait en permanence « Aucun rattachement » et `*AttachButton` n'avait **aucun** gestionnaire : bouton inerte |
+| id `transitModalTitle` | jamais relu ; la modale transit est en édition seule |
+
+`ui.planning.js` n'est **pas** supprimé (fichier suivi, documenté) : il reçoit un en-tête « HORS
+SERVICE » nommant les deux fonctions qu'il appelle et qui n'existent plus, pour qu'on ne le
+réincline pas en croyant le ressusciter.
+
+**Garde-fous ajoutés** (harnais UI : 44 → **52 cas**, `tests/test_v26_ui.js` 1 178 → 1 374 lignes) :
+`saveEndpoint` (écrit / refuse / invalide le cache / referme), le pointage carte d'une borne (nom
+survivant, coordonnée injouable jetée), une rubrique « Purge » qui interdit le retour des noms
+supprimés **et** la redéfinition des `search*Address` dans `map.js`, et surtout un test statique de
+**chaque `onclick` fabriqué par un gabarit JS** : `pvi.html` était déjà vérifié, les 90 gestionnaires
+construits dans les chaînes de `ui.js` / `modals.js` ne l'étaient pas — c'est exactement la classe de
+régression que la purge pouvait produire.
+
+**Mesures** (début de passe → fin, purge comprise) : `pvi.html` 753 → **717**, `state.js` 1 962 →
+**1 913**, `map.js` 481 → **392**, `modals.js` 1 881 → **1 775**, `ui.js` 2 240 → **2 215**, soit
+**−305 lignes** pour le build chargé. Harnais : **33/33** (`state.js`) et **52/52** (rendus),
+`node --check` OK sur les quatre fichiers chargés.
+
+**Effet de bord sur A1.** La vague 1 laissait « le code mort comme dernier vecteur » (§9.7) : le
+peigne garé fabriquait du `innerHTML` avec des libellés non échappés, et les copies de `map.js`
+aussi. En les supprimant, **le dernier vecteur A1 du build chargé disparaît sans réécriture** — il
+ne reste que `ui.planning.js`, hors service et non chargé.
+
+**Ancres.** Les suppressions retirent 49 lignes à `state.js` (décalage **−49** au-delà de `273`,
+**−52** au-delà de `896`), 89 à `map.js` (après `168`), 106 à `modals.js` (−4 après `178`,
+−94 après `883`) et 25 à `ui.js` (après `2172`) ; `pvi.html` perd 36 lignes (−28 après `434`,
+−4 après `566`). Les citations `fichier:ligne` antérieures à la passe ne sont donc plus justes :
+remonter au texte plutôt qu'au numéro.
 

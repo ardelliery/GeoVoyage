@@ -1,4 +1,4 @@
-const CACHE_NAME = 'geovoyage-v2.7';
+const CACHE_NAME = 'geovoyage-v2.8';
 
 const TILE_CACHE_NAME = 'geovoyage-tiles-v1';
 

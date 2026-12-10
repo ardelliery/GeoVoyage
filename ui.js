@@ -32,10 +32,6 @@ async function recalculateOsrmRoutes() {
   }
 }
 
-function clearRouteCache() {
-  invalidateRouteCache();
-}
-
 function formatDuration(minutes) {
   if (!minutes || minutes <= 0) return '';
   const totalMin = Math.round(minutes);
@@ -76,11 +72,9 @@ function updateThemeUI() {
 function toggleTheme() {
   const isDark = document.documentElement.classList.toggle('dark');
   localStorage.setItem('pvi-theme', isDark ? 'dark' : 'light');
+  // Un seul jeu de tuiles pour la carte : rien à recalculer côté Leaflet
+  // (l'ancien appel à updateMapTileLayer visait une fonction jamais définie).
   updateThemeUI();
-
-  if (typeof updateMapTileLayer === 'function') {
-    updateMapTileLayer();
-  }
 }
 
 // === Fonctions d'initialisation UI (doivent être définies avant window.onload) ===
@@ -649,6 +643,39 @@ function changeTravelerDay(delta) {
   }
 }
 
+/**
+ * Ligne d'une borne du voyage (départ ou arrivée) pour le panneau Structure.
+ *
+ * Le nom provient de l'état, donc d'un .pvi importé : il passe obligatoirement
+ * par `esc()` (constat A1). Les coordonnées viennent de `coordPair()`, qui rend
+ * une chaîne vide quand elles sont inutilisables — la ligne reste lisible.
+ * Les trois autres arguments sont des littéraux du gabarit, jamais des données.
+ */
+function renderEndpointRow(label, icon, iconClass, point, type) {
+  const current = point || {};
+  const hasName = !!(current.name && String(current.name).trim());
+  // Une borne importée sans coordonnées porte souvent '' : finiteCoords lirait 0, 0
+  // et la ligne afficherait un point fantôme au milieu de l'océan.
+  const isBlank = (v) => v === '' || v === null || v === undefined;
+  const coords = (isBlank(current.lat) || isBlank(current.lng)) ? '' : coordPair(current.lat, current.lng);
+  const detail = hasName
+    ? `<span class="font-semibold text-slate-800 dark:text-slate-200">${esc(current.name)}</span>` +
+      (coords ? `<span class="ml-1.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">${esc(coords)}</span>` : `<span class="ml-1.5 text-[10px] text-amber-500">coordonnées à compléter</span>`)
+    : '<span class="italic text-slate-400 dark:text-slate-500">non défini</span>';
+
+  return `
+    <div class="flex items-center justify-between gap-2">
+      <span class="flex items-center min-w-0 text-xs">
+        <i class="fa-solid ${icon} ${iconClass} mr-2"></i>
+        <span class="mr-1.5 text-slate-500 dark:text-slate-400">${label} :</span>
+        <span class="truncate">${detail}</span>
+      </span>
+      <button type="button" onclick="openEndpointModal('${type}')" class="shrink-0 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition">
+        <i class="fa-solid fa-pen mr-1"></i>${hasName ? 'Modifier' : 'Définir'}
+      </button>
+    </div>`;
+}
+
 function renderStructureUI() {
   const container = document.getElementById('tabContentStructure');
   if (!container) return;
@@ -692,6 +719,21 @@ function renderStructureUI() {
     <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 text-center">${j0Date}</div>
   `;
   container.appendChild(bilanEl);
+
+  // === BORNES DU VOYAGE (point de départ / point d'arrivée) ===
+  const endpointsEl = document.createElement('div');
+  endpointsEl.className = 'bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm space-y-2';
+  endpointsEl.innerHTML = `
+    <div class="flex items-center justify-between">
+      <h3 class="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center">
+        <i class="fa-solid fa-flag mr-2 text-indigo-500"></i>Bornes du voyage
+      </h3>
+    </div>
+    ${renderEndpointRow('Départ', 'fa-location-dot', 'text-emerald-500', appState.departurePoint, 'departure')}
+    ${renderEndpointRow('Arrivée', 'fa-flag-checkered', 'text-indigo-500', appState.arrivalPoint, 'arrival')}
+    <div class="text-[10px] text-slate-400 dark:text-slate-500">Le voyage commence et se termine à ces deux points ; le roadbook et la carte s'y alignent.</div>
+  `;
+  container.appendChild(endpointsEl);
 
 
   // === CHRONOLOGIE PAR ZONE ===
@@ -2123,25 +2165,6 @@ function locateAndHighlightItem(type, id) {
       }, 2000);
     }
   }, 100);
-}
-
-function toggleTransitNight(transitId, isNight) {
-  if (!Array.isArray(appState.customTransits)) {
-    appState.customTransits = appState.customTransits ? Object.values(appState.customTransits) : [];
-  }
-  let customT = appState.customTransits.find(ct => ct.id === transitId);
-  if (!customT) {
-    customT = { id: transitId, isNightTransit: isNight, nightCount: 1 };
-    appState.customTransits.push(customT);
-  } else {
-    customT.isNightTransit = isNight;
-    if (isNight && !customT.nightCount) {
-      customT.nightCount = 1;
-    }
-  }
-  invalidateRouteCache();
-  renderApp();
-  saveToLocalStorage();
 }
 
 /* ==========================================================================

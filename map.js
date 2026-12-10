@@ -109,6 +109,9 @@ function renderMapMarkers() {
 
 function startMapPickEndpoint() {
   mapPickMode = 'endpoint_' + document.getElementById('endpointType').value;
+  // La modale se ferme pour laisser pointer la carte : sans cette pique, le nom
+  // déjà saisi était jeté et seul le clic suivant était retenu.
+  endpointPickName = document.getElementById('endpointName').value.trim();
   document.getElementById('mapPickingNotice').classList.remove('hidden');
   closeModal('endpointModal');
 }
@@ -121,6 +124,7 @@ function startMapPick(type) {
 
 function cancelMapPick() {
   mapPickMode = null;
+  endpointPickName = '';
   document.getElementById('mapPickingNotice').classList.add('hidden');
 }
 
@@ -128,26 +132,24 @@ function onMapClick(e) {
   if (!mapPickMode) return;
   const { lat, lng } = e.latlng;
 
-  if (mapPickMode === 'endpoint_departure') {
-    appState.departurePoint.lat = parseFloat(lat.toFixed(6));
-    appState.departurePoint.lng = parseFloat(lng.toFixed(6));
-    cleanOrphanTransitsAndTargets();
-    
-    // ➔ Invalidation du cache OSRM (changement de coordonnées sur la carte)
-    if (typeof invalidateRouteCache === 'function') invalidateRouteCache();
-    
-    renderApp();
-    saveToLocalStorage();
-  } else if (mapPickMode === 'endpoint_arrival') {
-    appState.arrivalPoint.lat = parseFloat(lat.toFixed(6));
-    appState.arrivalPoint.lng = parseFloat(lng.toFixed(6));
-    cleanOrphanTransitsAndTargets();
-    
-    // ➔ Invalidation du cache OSRM
-    if (typeof invalidateRouteCache === 'function') invalidateRouteCache();
-    
-    renderApp();
-    saveToLocalStorage();
+  if (mapPickMode === 'endpoint_departure' || mapPickMode === 'endpoint_arrival') {
+    const key = mapPickMode === 'endpoint_departure' ? 'departurePoint' : 'arrivalPoint';
+    const picked = finiteCoords(lat, lng);
+    const previous = appState[key] || {};
+    if (picked) {
+      appState[key] = {
+        name: endpointPickName || previous.name || '',
+        lat: parseFloat(picked.lat.toFixed(6)),
+        lng: parseFloat(picked.lng.toFixed(6))
+      };
+      cleanOrphanTransitsAndTargets();
+
+      // ➔ Invalidation du cache OSRM (changement de coordonnées sur la carte)
+      if (typeof invalidateRouteCache === 'function') invalidateRouteCache();
+
+      renderApp();
+      saveToLocalStorage();
+    }
   } else if (mapPickMode === 'spot') {
     document.getElementById('spotLat').value = lat.toFixed(6);
     document.getElementById('spotLng').value = lng.toFixed(6);
@@ -164,97 +166,8 @@ function onMapClick(e) {
   cancelMapPick();
 }
 
-async function searchEndpointAddress() {
-  const query = document.getElementById('endpointSearchQuery').value;
-  if (!query) return;
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`);
-  const data = await res.json();
-  const resultsContainer = document.getElementById('endpointSearchResults');
-  resultsContainer.innerHTML = '';
-  resultsContainer.classList.remove('hidden');
-
-  data.slice(0, 5).forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'p-2.5 hover:bg-slate-900 cursor-pointer border-b border-slate-800 text-slate-300';
-    div.innerText = item.display_name;
-    div.onclick = () => {
-      document.getElementById('endpointName').value = item.display_name.split(',')[0];
-      document.getElementById('endpointLat').value = parseFloat(item.lat);
-      document.getElementById('endpointLng').value = parseFloat(item.lon);
-      resultsContainer.classList.add('hidden');
-    };
-    resultsContainer.appendChild(div);
-  });
-}
-
-async function searchSpotAddress() {
-  const q = document.getElementById('spotSearchQuery').value;
-  if (!q) return;
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}`);
-  const data = await res.json();
-  const container = document.getElementById('spotSearchResults');
-  container.innerHTML = '';
-  container.classList.remove('hidden');
-
-  data.slice(0, 5).forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'p-2 hover:bg-slate-900 cursor-pointer border-b border-slate-800 text-slate-300';
-    div.innerText = item.display_name;
-    div.onclick = () => {
-      if (!document.getElementById('spotName').value) document.getElementById('spotName').value = item.display_name.split(',')[0];
-      document.getElementById('spotLat').value = parseFloat(item.lat).toFixed(6);
-      document.getElementById('spotLng').value = parseFloat(item.lon).toFixed(6);
-      container.classList.add('hidden');
-    };
-    container.appendChild(div);
-  });
-}
-
-async function searchHotelAddress() {
-  const q = document.getElementById('hotelSearchQuery').value;
-  if (!q) return;
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}`);
-  const data = await res.json();
-  const container = document.getElementById('hotelSearchResults');
-  container.innerHTML = '';
-  container.classList.remove('hidden');
-
-  data.slice(0, 5).forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'p-2 hover:bg-slate-900 cursor-pointer border-b border-slate-800 text-slate-300';
-    div.innerText = item.display_name;
-    div.onclick = () => {
-      if (!document.getElementById('hotelName').value) document.getElementById('hotelName').value = item.display_name.split(',')[0];
-      document.getElementById('hotelLat').value = parseFloat(item.lat).toFixed(6);
-      document.getElementById('hotelLng').value = parseFloat(item.lon).toFixed(6);
-      container.classList.add('hidden');
-    };
-    container.appendChild(div);
-  });
-}
-
-async function searchBpAddress() {
-  const q = document.getElementById('bpSearchQuery').value;
-  if (!q) return;
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}`);
-  const data = await res.json();
-  const container = document.getElementById('bpSearchResults');
-  container.innerHTML = '';
-  container.classList.remove('hidden');
-
-  data.slice(0, 5).forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'p-2 hover:bg-slate-900 cursor-pointer border-b border-slate-800 text-slate-300';
-    div.innerText = item.display_name;
-    div.onclick = () => {
-      if (!document.getElementById('bonPlanTitle').value) document.getElementById('bonPlanTitle').value = item.display_name.split(',')[0];
-      document.getElementById('bonPlanLat').value = parseFloat(item.lat).toFixed(6);
-      document.getElementById('bonPlanLng').value = parseFloat(item.lon).toFixed(6);
-      container.classList.add('hidden');
-    };
-    container.appendChild(div);
-  });
-}
+// Les recherches d'adresse des modales (borne, point, hôtel, bon plan) vivent dans
+// modals.js, chargé après map.js : les copies locales étaient masquées à l'exécution.
 
 async function searchLocation() {
   const q = document.getElementById('nominatimQuery').value;

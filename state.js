@@ -58,6 +58,8 @@ let map = null;
 let mapMarkers = [];
 let routePolyline = null;
 let mapPickMode = null;
+// Nom saisi dans la modale des bornes, conservé le temps du pointage sur la carte (map.js).
+let endpointPickName = '';
 let shouldFitBoundsOnce = true;
 
 // === IndexedDB pour la persistance des données (fonctionne avec file://) ===
@@ -266,10 +268,6 @@ function getContainerSequence(cid, state) {
   }, state);
   rows.sort((a, b) => (a.seq - b.seq) || (a.decl - b.decl));
   return rows;
-}
-
-function getContainerItemIds(cid, state) {
-  return getContainerSequence(cid, state).map(r => ({ itemType: r.itemType, id: r.id }));
 }
 
 /** Recalcule seq = position (0..n-1) pour tout un conteneur. */
@@ -509,10 +507,6 @@ function attachedContainerIds(s) {
     if (cid && set.indexOf(cid) === -1) set.push(cid);
   }, s);
   return set;
-}
-
-function dayCidsWithItems(s) {
-  return attachedContainerIds(s).filter(isDayCid);
 }
 
 /**
@@ -899,44 +893,42 @@ function consumeMigrationReport() {
   return report;
 }
 
-function loadDemoData() {
-  if (appState.zones.length > 0 && !confirm("Voulez-vous charger la démo ? Cela remplacera votre voyage actuel.")) {
-    return;
-  }
-  appState = normalizeState({
-    viewMode: appState.viewMode || 'designer',
-    activeTab: appState.activeTab || 'structure',
-    currentSelectedDay: 0,
-    name: "Voyage Provence Démo",
-    pivotDate: "2025-11-22",
-    departurePoint: { name: "Ollainville", lat: 48.591, lng: 2.217 },
-    arrivalPoint: { name: "Zone Manosque (Arrivée)", lat: 43.8333, lng: 5.7833 },
-    zones: [
-      { id: 'z_manosque', name: 'Zone Manosque', desc: 'Secteur Manosque et environs', color: '#6366f1' }
-    ],
-    hotels: [
-      { id: 'h_ibis_manosque', name: 'IBIS Manosque', zoneId: 'z_manosque', desc: '3 nuit(s)', nights: 3, lat: 43.8333, lng: 5.7833, radiusKm: 15, url: '' }
-    ],
-    customTransits: [],
-    spots: [
-      { id: 's_beaune', name: 'Beaune', parentId: '', desc: 'Étape posée sur le trajet aller', lat: 47.0260, lng: 4.8400,
-        attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 0 } },
-      { id: 's_senanque', name: 'Abbaye de Sénanque', parentId: '', desc: 'Sortie depuis l\'hébergement', lat: 43.9316, lng: 5.2741,
-        attach: { kind: 'day', ref: 'day:1', leg: null, seq: 0 } }
-    ],
-    bonsPlans: [
-      { id: 'bp_mouette', title: 'La mouette à vélo', category: 'Conseil pratique', lat: 47.0260, lng: 4.8400, desc: '',
-        attach: { kind: 'transit', ref: 'transit_dep_first', leg: 'transit_dep_first', seq: 1 } },
-      { id: 'bp_rn7', title: 'Resto de la RN7', category: 'Restaurant', lat: 46.5667, lng: 4.9000, desc: '',
-        attach: { kind: 'day', ref: 'day:1', leg: null, seq: 1 } }
-    ]
-  });
-  const tripNameInput = document.getElementById('tripNameInput');
-  if (tripNameInput) tripNameInput.value = appState.name;
-  shouldFitBoundsOnce = true;
-  invalidateRouteCache();
-  renderApp();
-  saveToLocalStorage();
+/**
+ * Le voyage en cours porte-t-il des données qu'un import écraserait ? Un `.pvi`
+ * remplace `appState` entier : la substitution doit donc être confirmée dès qu'il
+ * y a quelque chose à perdre. Les seules bornes et le seul nom ne comptent pas —
+ * `resetTrip()` les laisse en place, et une confirmation pour si peu n'apprend
+ * rien à l'utilisateur.
+ */
+function tripHasData(state) {
+  const s = state || currentAppState();
+  if (!s || typeof s !== 'object') return false;
+  return ['zones', 'hotels', 'spots', 'bonsPlans', 'customTransits']
+    .some(key => Array.isArray(s[key]) && s[key].length > 0);
+}
+
+/** Dénombrement des saisies, pour la question d'écrasement (`importZIP`). */
+function describeTripContents(state) {
+  const s = state || currentAppState();
+  const n = (key) => (Array.isArray((s || {})[key]) ? s[key].length : 0);
+  const parts = [
+    [n('zones'), 'zone', 'zones'], [n('hotels'), 'hébergement', 'hébergements'],
+    [n('spots'), 'spot', 'spots'], [n('bonsPlans'), 'bon plan', 'bons plans'],
+    [n('customTransits'), 'trajet personnalisé', 'trajets personnalisés']
+  ].filter(p => p[0] > 0);
+  if (!parts.length) return 'aucune saisie';
+  return parts.map(p => p[0] + ' ' + (p[0] > 1 ? p[2] : p[1])).join(', ');
+}
+
+/**
+ * Un libellé d'entité réduit à une ligne, pour les dialogues natifs (`confirm`).
+ * Un nom venu d'un fichier ne doit pas pouvoir forger des lignes supplémentaires
+ * dans une question de confirmation ; c'est l'équivalent texte brut de `esc()`.
+ */
+function dialogLabel(value, max) {
+  const text = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  const limit = max || 60;
+  return text.length > limit ? text.slice(0, limit - 1) + '…' : (text || 'sans nom');
 }
 
 function resetTrip() {
@@ -1059,7 +1051,6 @@ const ZONE_PALETTE = {
   LIGHTS: [42, 49, 56],
   MIN_CONTRAST: 3.0,
   NEIGHBOR_RADIUS_KM: 100,
-  MIN_DELTA_E: 18,
   NEIGHBOR_WEIGHT: 1.55,
   SEED_HUE: 245,
   SOFT_WARN_ZONE_COUNT: 12

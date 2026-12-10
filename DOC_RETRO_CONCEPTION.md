@@ -24,20 +24,39 @@
 > et jour sélectionné, donnée d'état qui entrait dans un `onclick` et un sélecteur CSS (`ui.js:353`,
 > `418`, `1307` via `dayIndex`). **A1 est clos pour tout ce que l'application affiche** ; restent ouverts
 > le code mort (A10, A15, A28) et le fichier `help.html` injecté tel quel (A21, réduit à sa branche non-HTML).
-> ⚠️ Ces deux passes ont inséré des lignes dans `ui.js` : les ancres `ui.js:` de la tranche `386`–`1 610`
-> portent un décalage de **+2 à +5** selon l'endroit, celles **au-delà de `1 610`** un décalage de **+3**.
-> Deux blocs de commentaires ont été insérés dans `modals.js` : ancres entre `808` et `1 264` en retard de
-> **+8**, au-delà de **+15** (`formatMarkdownToHtml` est désormais `816-832`, `escAttachHtml` `1279-1283`).
-> Dans `map.js`, la réécriture des marqueurs a décalé de **+10** tout ce qui suit la ligne 11 ; les
-> nouveaux fabricants occupent `383-479` (fin du fichier, portée à 479 lignes).
-> §1 (tailles et comptages), §5 (en-têtes), §7.10, §14, §15, §16 (lignes « Tests », y compris les
-> ancres des rubriques du harnais, reprise après la passe d'audit), §17 (toutes les lignes dont la preuve
-> est dans une tranche décalée), §19 et §20 (items 8-9-10-**11**) ont été re-vérifiés ligne à ligne. Le
-> reste des ancres des tranches ci-dessus — notamment le tableau des doublons §3.1, §6.2, §10.4, §12 et
-> les lignes « Journalisation » / « Gestion d'erreur » de §16 — garde le décalage annoncé plutôt que
-> d'être laissée silencieusement fausse ; à reprendre à la prochaine passe d'alignement. La passe d'audit
-> (§20, item 11) n'introduit **aucun nouveau décalage** : `intValue` et `dayIndex` ont été ajoutés en fin
-> de `state.js` et les trois corrections de `ui.js` sont des remplacements en place.
+> **Passe « restauration puis purge » (2026-12-10)** : l'édition des bornes, muette depuis plusieurs
+> passes, est rétablie et prouvée (`saveEndpoint` validé, nom conservé au pointage carte,
+> `renderEndpointRow` sans `NaN`) ; **305 lignes de code mort sortent du build** — peigne v1 et ses ids,
+> quatre copies de `search*Address` dans `map.js` (jamais exécutées, masquées par `modals.js`), le
+> `<script>` de thème inline de `pvi.html`, l'appel à `updateMapTileLayer` (fonction **jamais définie** :
+> A27 fermé), les alias `clearRouteCache` / `unassignSpot` / `unassignBonPlan` / `toggleTransitNight` /
+> `loadDemoData` / `getContainerItemIds` / `dayCidsWithItems`, et le bloc inerte « Rattachement (lecture
+> seule) » des modales spot et bon plan. `ui.planning.js` (A10) reste en dépôt, marqué « HORS SERVICE » :
+> il appelle deux fonctions supprimées. **A1 est clos pour tout le code chargé, dernier vecteur mort
+> compris** ; restent A21 (`help.html` injecté tel quel) et A28 (`ui.planning.js`, non chargé).
+> ⚠️ **Règle d'ancres, reprise le 2026-12-10.** La purge retranche des lignes partout : `state.js`
+> **−49** au-delà de `273` (et **−52** au-delà de `896`), `map.js` **−89** au-delà de `168`, `modals.js`
+> **−4** au-delà de `178` puis **−94** au-delà de `883`, `ui.js` **−25** au-delà de `2172`, `pvi.html`
+> **−28** au-delà de `434` et **−4** au-delà de `566`. Les décalages annoncés par les passes A1
+> (+3, +8, +15, +10) sont **sans objet** — le solde net est négatif. Un numéro de ligne antérieur au
+> 2026-12-09 ne se corrige plus par addition : revenir au texte ou au nom de fonction.
+> Tailles après passe : `pvi.html` **717**, `state.js` **1 951**, `map.js` **392**, `modals.js`
+> **1 792**, `ui.js` **2 215** ; harnais `test_v26_state.js` **489** lignes / **36** cas,
+> `test_v26_ui.js` **1 455** lignes / **53** cas — **89/89 verts** le 2026-12-10, `node --check` OK
+> sur les quatre fichiers chargés. Vague **A3** (gate de confirmation à l'import) : **+38** à `state.js`
+> à partir de `896`, **+17** à `modals.js` à partir de `1709`, **+81** au harnais UI à partir de `798`.
+> Les ancres placées avant l'un de ces trois seuils restent valides ; après, on reprend au texte.
+> §1 (taille, modales, tests), §16 (A10, A15, A27) et §20 (item **12**) ont été re-vérifiés ligne à ligne ;
+> **§6.1 et §6.2 le sont aussi depuis la vague A3** (tous les numéros `state.js` / `ui.js` / `map.js` /
+> `modals.js` de ces deux sections ont été repris au texte, et le total de sauvegardes est passé de
+> « 31 sites » à **28** — la purge avait retiré `loadDemoData` et deux garde-fous `typeof`).
+> Ailleurs, la dérive résiduelle mesurée sur les ancres `state.js` non reprises est régulière et faible :
+> **−6** autour de `600-640`, **−8** de `958` à `1050` (fonctions `haversineDistanceKm`,
+> `getZoneAnchorPoint` `972-1017`, `getNearestZoneInfo` `1019-1042`), **−9** au-delà de `1400`
+> (`getTransits` `1475-1531`, `fetchOsrmRoute` `1690-1730`, `invalidateRouteCache` `1743-1748`,
+> `getEffectiveDistanceAndDuration` `1750-1770`, `getSegmentOsrmData` `1772-1800`, primitives
+> d'échappement `1817-1951`). Un lecteur qui rebondit sur une de ces ancres peut donc retirer 6 à 9
+> lignes ; le nom de fonction reste, lui, exact.
 > Périmètre : `pvi.html`, `state.js`, `map.js`, `modals.js`, `ui.js`, `ui.planning.js`, `pvi.css`,
 > `help.html`, `prompt.txt`, `tests/`.
 
@@ -68,18 +87,18 @@
 
 | Mesure | Valeur | Source |
 |---|---|---|
-| Fichiers JS applicatifs | 5 dont **1 non chargé** (`ui.planning.js`) | `pvi.html:741-750` |
-| Lignes de JS applicatif | 6 867 dont **6 494 chargées** (état 1 960 · modales 1 863 · UI 2 192 · carte 479 · planning mort 373) | comptage |
-| Fonctions déclarées | **245** (233 chargées : `state.js` 107, `modals.js` 74, `ui.js` 38, `map.js` 14 + 12 dans `ui.planning.js`) | grep `^(async )?function` |
-| Modales | **11** : `zone` 287, `endpoint` 310, `transit` 346, `spot` 409, `hotel` 483, `bonPlan` 545, `clustering` 609, **`attachPicker` 631 (v2.6)**, `coherence` 655, `roadbook` 665, `help` 685 | `pvi.html` |
-| Handlers inline | 46 `onclick=` dans `pvi.html` + 47 dans les gabarits (`ui.js` 38, `modals.js` 6, `state.js` 3, `map.js` **0** depuis la vague 1 de A1) | comptage |
-| Réassignations `innerHTML` | 90 sur code chargé (`ui.js` 50, `modals.js` 34, `map.js` 5, `state.js` 1) | comptage |
-| Dialogues natifs | 12 × `alert(`, 7 × `confirm(` | `modals.js` 12/5, `state.js` 0/2 |
-| Accès à l'état par le DOM | 293 `getElementById` (`modals.js` 190, `map.js` 47, `ui.js` 50, `state.js` 6) | comptage |
-| Garde-fous `typeof fn === 'function'` | 33 (`ui.js` 16, `modals.js` 15, `map.js` 2) | comptage |
+| Fichiers JS applicatifs | 5 dont **1 non chargé** (`ui.planning.js`) | `pvi.html:705-715` |
+| Lignes de JS applicatif | 6 729 dont **6 350 chargées** (état 1 951 · modales 1 792 · UI 2 215 · carte 392 · planning mort 379) | comptage |
+| Fonctions déclarées | **232** (220 chargées : `state.js` 107, `modals.js` 66, `ui.js` 37, `map.js` 10 + 12 dans `ui.planning.js`) | grep `^(async )?function` |
+| Modales | **11** : `zone` 287, `endpoint` 310, `transit` 346, `spot` 409, `hotel` 477, `bonPlan` 539, `clustering` 597, **`attachPicker` 619 (v2.6)**, `coherence` 643, `roadbook` 653, `help` 673 | `pvi.html` |
+| Handlers inline | 46 `onclick=` dans `pvi.html` + 44 dans les gabarits (`ui.js` 39, `modals.js` 3, `state.js` 2, `map.js` **0** depuis la vague 1 de A1) — les deux sont vérifiés par le harnais | comptage |
+| Réassignations `innerHTML` | 79 sur code chargé (`ui.js` 50, `modals.js` 27, `map.js` 1, `state.js` 1) | comptage |
+| Dialogues natifs | 14 × `alert(`, 7 × `confirm(` | `modals.js` 14/6 (dont le gate d'import A3, `1719`), `state.js` 0/1 |
+| Accès à l'état par le DOM | 256 `getElementById` (`modals.js` 176, `ui.js` 50, `map.js` 25, `state.js` 5) | comptage |
+| Garde-fous `typeof fn === 'function'` | 31 (`ui.js` 15, `modals.js` 14, `map.js` 2) | comptage |
 | Accessibilité | **0** `aria-*`, 0 `role`, 0 `alt`, 0 `tabindex`, 43 `<label>` sans `for` | `pvi.html` |
 | Build / paquets / lint / CI | **aucun** (`package.json` absent de la racine) | racine du dossier |
-| Tests automatisés | **2 harnais Node versionnés** : `tests/test_v26_state.js` (33 cas) + `tests/test_v26_ui.js` (44 cas) → 77/77 verts | re-exécution du 2026-12-09 (`node tests/…`) |
+| Tests automatisés | **2 harnais Node versionnés** : `tests/test_v26_state.js` (489 lignes, 36 cas) + `tests/test_v26_ui.js` (1 455 lignes, 53 cas) → 89/89 verts | re-exécution du 2026-12-10 (`node tests/…`) |
 | Journaux de debug résiduels | 43 × `console.log` sur code chargé (`modals.js` 23, `map.js` 14, `state.js` 6, `ui.js` 0) | comptage |
 
 **Nature du produit** : application web « 1 page + 4 scripts », sans serveur, sans framework, sans
@@ -191,7 +210,7 @@ basculer les `<script src>` vers les fichiers locaux est la correction offline �
   rattachement, aux badges de rattachement (`ui.js:1281`, `1486`, `1560`) et aux messages de retour —
   **pas** au roadbook, ni aux cartes des panneaux, ni aux popups Leaflet (§15, constat A1) ;
 - Aucun **gestionnaire d'erreur** métier : les échecs se traduisent par `console.error` + `alert`,
-  sauf à l'import `.pvi` qui mappe une cause par étape (`PVI_IMPORT_CAUSES`, `modals.js:1663-1670`).
+  sauf à l'import `.pvi` qui mappe une cause par étape (`PVI_IMPORT_CAUSES`, `modals.js:1590-1597`).
 
 ## 4. Modèle de données
 
@@ -286,51 +305,63 @@ Hotel.zoneId  ──> Zone          (seule vraie clé étrangère du modèle)
 > ⚠️ Les ancres `modals.js:` de ce §5 sont en retard de **+15** (deux blocs de commentaires insérés en
 > amont lors de la vague 1 de A1 — cf. tête de document). Les deux en-têtes ci-dessous sont à jour.
 
-### 5.1 Archive `.pvi` en sortie (`exportZIP`, `modals.js:1625-1667`)
+### 5.1 Archive `.pvi` en sortie (`exportZIP`, `modals.js:1537-1579`)
 
 - Conteneur **ZIP** (JSZip) ; nom = `appState.name` passé en minuscules, tout ce qui n'est pas
-  `a-z0-9` remplacé par `_`, + `.pvi` (`modals.js:1641-1644`).
-- Contenu : `voyage.json` (JSON indenté 2, `modals.js:1637`) + dossier `images/spot_<spotId>.jpg`,
-  l'`id` étant d'abord réduit à un jeton de nom de fichier par `safeFileToken` (`modals.js:1635`,
-  `state.js:1935-1939`) : un `.pvi` à l'id farfelu (`../../…`) ne peut plus faire remonter l'arborescence
+  `a-z0-9` remplacé par `_`, + `.pvi` (`modals.js:1568`).
+- Contenu : `voyage.json` (JSON indenté 2, `modals.js:1564`) + dossier `images/spot_<spotId>.jpg`,
+  l'`id` étant d'abord réduit à un jeton de nom de fichier par `safeFileToken` (`modals.js:1555`,
+  `state.js:1926-1929`) : un `.pvi` à l'id farfelu (`../../…`) ne peut plus faire remonter l'arborescence
   dans l'archive produite.
-- Transformations : copie profonde d'`appState` (`JSON.parse(JSON.stringify(...))`, `modals.js:1617`),
-  **suppression de `routeCache`** (`1621`) ; pour chaque spot, `imageBase64` est extraite dans le ZIP
+- Transformations : copie profonde d'`appState` (`JSON.parse(JSON.stringify(...))`, `modals.js:1544`),
+  **suppression de `routeCache`** (`1548`) ; pour chaque spot, `imageBase64` est extraite dans le ZIP
   et remplacée par `imagePath = images/spot_<id>.jpg`, l'original étant **retiré** du JSON
-  (`1626-1635`).
+  (`1553-1562`).
 - Depuis la v2.6 le paquet porte `schemaVersion: 2` et des `attach` (plus `target`,
   `dailyItineraries`, `dailyBonsPlans`, `transitSpotOrder`) : **le format écrit est le schéma v2**.
 - L'export sérialise **aussi** l'état d'interface (`viewMode`, `activeTab`, `currentSelectedDay`,
   `mapFocusMode`) puisque c'est `appState` entier qui est vidé ; l'import, lui, **les ré-injecte depuis
-  la machine qui reçoit le fichier** et force `currentSelectedDay` à `0` (`modals.js:1797-1802`) :
+  la machine qui reçoit le fichier** et force `currentSelectedDay` à `0` (`modals.js:1741-1746`) :
   l'écart « ce qui est écrit ≠ ce qui est lu » demeure, mais il est désormais **assumé et explicite**.
 
-### 5.2 Import (`importZIP`, `modals.js:1766-1863`) — pipeline refondu en v2.6
+### 5.2 Import (`importZIP`, `modals.js:1678-1792`) — pipeline refondu en v2.6
 
-Cinq étapes, chacune avec sa cause d'échec (`PVI_IMPORT_CAUSES`, `modals.js:1663-1670`) :
+Cinq étapes, chacune avec sa cause d'échec (`PVI_IMPORT_CAUSES`, `modals.js:1590-1597`), et le gate
+de confirmation ajouté par la vague A3 :
 
 | Étape | Ce qui se passe | Réf. |
 |---|---|---|
-| `read` | `file.arrayBuffer()`, puis **détection par signature** : entête `PK\x03\x04` → ZIP (JSZip), sinon **JSON plat** lu tel quel | `modals.js:1686-1700` |
-| (structure) | entrée cherchée parmi `voyage.json`, `data.json`, `state.json`, sinon **un unique `.json` à la racine** ; au-delà, refus sans deviner | `modals.js:1680`, `1708-1717` |
-| `parse` | `JSON.parse` du document ; une erreur de syntaxe est distinguée d'une erreur de contenant | `modals.js:1698`, `1720-1722` |
-| `structure` / `too-recent` / `migrate` | objet non vide et contenant au moins un tableau `zones` ou `spots` requis ; version lue (`importedSchemaVersion`, **absente = tenue pour 1**) ; **un paquet plus récent que l'application est refusé** ; un paquet v1 ou porteur de champs legacy passe par `migrateStateV1ToV2` (avec rapport), sinon `normalizeState` | `modals.js:1726-1749` |
-| images | les médias sont ré-injectés **après** normalisation, spot par spot, avec compteur des fichiers manquants — un média absent ne fait plus échouer l'import | `modals.js:1782-1793` |
-| `render` | l'état précédent est conservé en `previous`, le nouvel état est engagé, puis **le rendu sert de validation** : si `renderApp()` lève, `appState` est **restauré** et l'import est déclaré échoué | `modals.js:1795-1823` |
-| sauvegarde | `await saveToLocalStorage()` **seulement après** un rendu réussi | `modals.js:1825` |
+| `read` | `file.arrayBuffer()`, puis **détection par signature** : entête `PK\x03\x04` → ZIP (JSZip), sinon **JSON plat** lu tel quel | `modals.js:1613-1621` |
+| (structure) | entrée cherchée parmi `voyage.json`, `data.json`, `state.json`, sinon **un unique `.json` à la racine** ; au-delà, refus sans deviner | `modals.js:1607`, `1634-1644` |
+| `parse` | `JSON.parse` du document ; une erreur de syntaxe est distinguée d'une erreur de contenant | `modals.js:1625`, `1646-1649` |
+| `structure` / `too-recent` / `migrate` | objet non vide et contenant au moins un tableau `zones` ou `spots` requis ; version lue (`importedSchemaVersion`, **absente = tenue pour 1**) ; **un paquet plus récent que l'application est refusé** ; un paquet v1 ou porteur de champs legacy passe par `migrateStateV1ToV2` (avec rapport), sinon `normalizeState` | `modals.js:1653-1676` |
+| **`confirm` (A3)** | le paquet étant lu et validé mais **avant toute écriture** : si le voyage affiché porte des saisies, `confirm()` nomme les deux voyages et dénombre ce qui est perdu ; un refus remet la main sur le champ fichier et **ne touche à rien** | `modals.js:1709-1724`, gardes `state.js:896-932` |
+| images | les médias sont ré-injectés **après** normalisation, spot par spot, avec compteur des fichiers manquants — un média absent ne fait plus échouer l'import | `modals.js:1728-1737` |
+| `render` | l'état précédent est conservé en `previous`, le nouvel état est engagé, puis **le rendu sert de validation** : si `renderApp()` lève, `appState` est **restauré** et l'import est déclaré échoué | `modals.js:1739-1767` |
+| sauvegarde | `await saveToLocalStorage()` **seulement après** un rendu réussi | `modals.js:1769` |
 
 - ✅ **Écart v2.4 résorbé** : `accept=".pvi,.zip,.json"` (`pvi.html:140`, id `importZipInput`) est
   maintenant honoré — le `voyage.json` isolé, notamment celui produit selon `prompt.txt`, s'importe.
 - ✅ **Robustesse** : la boucle d'images n'itère plus sur un tableau non normalisé (`prepared.state.spots || []`,
-  `modals.js:1785`) ; le `TypeError` qui se soldait par un message générique a disparu (constat A22 clos).
+  `modals.js:1729`) ; le `TypeError` qui se soldait par un message générique a disparu (constat A22 clos).
 - ✅ **Réversibilité** : plus aucun écrasement définitif — un échec laisse le voyage affiché intact, et
-  le message le dit (`modals.js:1767-1768`) ; le `confirm()` avant écrasement reste absent 🟡, compensé
-  par le rollback, par l'absence d'écriture avant validation, et par la copie `previous` gardée en mémoire.
+  le message le dit (`modals.js:1694-1695`).
+- ✅ **Constat A3 clos le 2026-12-10** : l'écrasement est **demandé** (`modals.js:1709-1724`). La question
+  est posée **après** lecture et validation, jamais avant : elle peut ainsi annoncer le nom réel du voyage
+  entrant plutôt que le seul nom de fichier. Elle nomme les deux voyages, dénombre les saisies perdues
+  (`describeTripContents`, `state.js:911-921`) et rappelle le geste de secours (« exportez-le avant de
+  continuer »). Un refus ne touche à rien, vide le champ fichier et affiche une trace non bloquante
+  (`showAppFeedback`, `1721`) ; un voyage vide ne répond pas à `tripHasData` (`state.js:903-908`) et
+  n'est donc pas retardé par une question inutile. Les libellés viennent d'un fichier tiers : ils passent
+  par `dialogLabel` (`state.js:928-932`), qui plat les blancs et tronçonne — un `file.name` de 300
+  caractères ne forge plus la ligne d'un dialogue natif.
 - Migration à l'import : un `alert` détaille le rapport (`summarizeMigrationReport` + liste des ids
   convertis) et rappelle que « le fichier `.pvi` d'origine est resté inchangé sur votre disque »
-  (`modals.js:1831-1843`).
-- Ce qui demeure : `alert()` pour le succès (`modals.js:1846`) et pour JSZip manquant (`1756`) 🟡 ;
-  **aucune purge des `hotel.zoneId` orphelins** ni de contrôle de cohérence après import ⚠️ (§4.3).
+  (`modals.js:1782-1787`).
+- Ce qui demeure : `alert()` pour le succès (`modals.js:1790`) et pour JSZip manquant (`1684`) 🟡 ; la
+  copie `previous` qui sert au rollback reste **mémoire** — un crash entre le rendu et la sauvegarde
+  n'est pas couvert ⚠️ ; **aucune purge des `hotel.zoneId` orphelins** ni de contrôle de cohérence
+  après import ⚠️ (§4.3).
 
 ### 5.3 `prompt.txt`, schéma « documentaire » — maintenant désynchronisé
 
@@ -351,36 +382,36 @@ d'un exemple v2 (`attach`, `schemaVersion: 2`) pour rester une spécification ex
 | Élément | Valeur | Réf. (`state.js`) |
 |---|---|---|
 | Constantes | `DB_NAME = 'GeoVoyageDB'`, `DB_STORE = 'appState'`, **`DB_VERSION = 2`**, `STATE_KEY = 'mainState'`, `STATE_BACKUP_KEY = 'mainState.v1.bak'`, `LAST_MIGRATION = {report:null}` | `64-70` |
-| Ouverture | `openGeoVoyageDb()` → `Promise<IDBDatabase>` ; `onblocked` **rejette avec un message explicite** (« fermez les autres onglets ouverts… ») | `78-123`, `89-91` |
-| **Migration de schéma** | dans `onupgradeneeded` : store créé s'il manque (`95-99`) ; `oldVersion === 0` ou `≥ 2` ⇒ rien à faire (`100`) ; sinon, **dans la transaction `versionchange` fournie** : lecture de `mainState`, saut si `raw.schemaVersion === 2` (`106`), **copie de l'original sous `mainState.v1.bak`** (`108`), `migrateStateV1ToV2` (`109`), réécriture (`110`), rapport exposé dans `LAST_MIGRATION` (`111`) | `93-119` |
-| Garde d'échec | la conversion est dans un `try/catch` : en cas d'erreur l'original **reste** dans la clé de sauvegarde et le log le dit (`114-116`) ; aucun `indexedDB.open()` récursif n'est tenté (interdit en `versionchange`, commentaire `72-77`) | `107-118` |
-| Écriture | `saveToLocalStorage()` (`125-145`) → `Promise` **qui ne rejette jamais** (`resolve()` dans tous les cas, `128-134`) ; **rouvre la base à chaque appel** ; `db.close()` en fin de transaction | `125-145` |
-| Lecture | `loadFromLocalStorage()` (`147-197`) → `Promise<bool>` ; **ne lève jamais** : `false` si ouverture, lecture ou abort ; `appState = normalizeState(raw)` (`176`) | `147-197` |
-| Normalisation | `normalizeState` (`614-635`) : défauts de tous les champs, `customTransits` remis en tableau, `isCacheStale` à `true` par défaut, **`normalizeAttachments(s)`** (`632`) puis **`schemaVersion = 2`** (`633`) | `614-635` |
-| Rapport de migration | `consumeMigrationReport()` (`896-900`) lit **et vide** `LAST_MIGRATION.report` : affiché une seule fois au démarrage (`ui.js:200-206`) ; phrase lisible via `summarizeMigrationReport` (`582-589`) | `582-589`, `896-900` |
+| Ouverture | `openGeoVoyageDb()` → `Promise<IDBDatabase>` ; `onblocked` **rejette avec un message explicite** (« fermez les autres onglets ouverts… ») | `80-125`, `91-93` |
+| **Migration de schéma** | dans `onupgradeneeded` : store créé s'il manque (`97-101`) ; `oldVersion === 0` ou `≥ 2` ⇒ rien à faire (`102`) ; sinon, **dans la transaction `versionchange` fournie** : lecture de `mainState`, saut si `raw.schemaVersion === 2` (`108`), **copie de l'original sous `mainState.v1.bak`** (`110`), `migrateStateV1ToV2` (`111`), réécriture (`112`), rapport exposé dans `LAST_MIGRATION` (`113`) | `95-121` |
+| Garde d'échec | la conversion est dans un `try/catch` : en cas d'erreur l'original **reste** dans la clé de sauvegarde et le log le dit (`116-118`) ; aucun `indexedDB.open()` récursif n'est tenté (interdit en `versionchange`, commentaire `77`) | `109-120` |
+| Écriture | `saveToLocalStorage()` (`127-147`) → `Promise` **qui ne rejette jamais** (`resolve()` dans tous les cas) ; **rouvre la base à chaque appel** (`openGeoVoyageDb()` en tête de fonction) ; `db.close()` en fin de transaction | `127-147` |
+| Lecture | `loadFromLocalStorage()` (`149-199`) → `Promise<bool>` ; **ne lève jamais** : `false` si ouverture, lecture ou abort ; `appState = normalizeState(raw)` | `149-199` |
+| Normalisation | `normalizeState` (`608-629`) : défauts de tous les champs, `customTransits` remis en tableau (`619`), `isCacheStale` à `true` par défaut (`623`), **`normalizeAttachments(s)`** (`626`) puis **`schemaVersion = STATE_SCHEMA_VERSION`** (`627`) | `608-629` |
+| Rapport de migration | `consumeMigrationReport()` (`890-894`) lit **et vide** `LAST_MIGRATION.report` : affiché une seule fois au démarrage (`ui.js:200-206`) ; phrase lisible via `summarizeMigrationReport` (`576-583`) | `576-583`, `890-894` |
 | Thème | clé séparée `pvi-theme` en **localStorage** (seul usage réel de localStorage) | `ui.js:78`, `82` |
 
 ### 6.2 Déclencheurs d'écriture
 
 | Déclencheur | Lieu | Fréquence |
 |---|---|---|
-| Chaque sauvegarde / suppression de modale (zone, hôtel, spot, bon plan, transit, extrémité, clustering) | `modals.js` : `145`, `167`, `284`, `296`, `339`, `374`, `434`, `449`, `530`, `545`, `597`, `695` | transactionnelle |
-| **Chaque acte sur le rattachement** (poser, détacher, basculer, réordonner, réparer) | `modals.js` : `1494` (`applyAttachment`), `1506` (`attachDetach`), `1528` (`attachMove`) — plus la voie `783` (clustering, derrière garde `typeof`) | transactionnelle ; **un seul point de passage par famille d'action** |
-| Chaque `renderApp()` | `ui.js:384` (fin de `renderApp`, `ui.js:367-385`) | **donc indirectement après presque toute action** |
-| Changement de mode (concepteur ↔ consultation) | `ui.js:246`→`270` | idem (le changement d'**onglet**, `ui.js:87`, ne sauvegarde pas en soi) |
-| Changement de `pivotDate` | `ui.js:135-140` | idem (`invalidateRouteCache` + `renderApp` + sauvegarde explicite) |
-| Navigation jour (`changeDay` `ui.js:1446`→`1452` ; voyageur `ui.js:645`), réordonnancement des zones (`ui.js:387`→`399`), transit de nuit (`ui.js:2009`) | `ui.js` | idem |
-| Clic carte sur une **extrémité** (départ / arrivée) | `map.js:130`, `140` | ponctuel (les pointages spot / hôtel / bon plan **ne sauvent pas**, §10.4) |
-| Saisie du nom du voyage | `ui.js:128` | à chaque frappe |
-| **Auto-save périodique** | `ui.js:227-231` | toutes les **5 s** |
-| Fermeture de l'onglet | `ui.js:236-243` | `beforeunload` (+ `clearInterval` de l'auto-save) |
-| « Nouveau voyage » (`resetTrip`) / démo (`loadDemoData`) | `state.js:962` / `state.js:939` | ponctuels |
-| Import `.pvi` | `modals.js:1825` | ponctuel, **après validation par le rendu** |
+| Chaque sauvegarde / suppression de modale (zone, hôtel, spot, bon plan, transit, extrémité, clustering) | `modals.js` : `145`, `167`, `280`, `292`, `335`, `370`, `430`, `445`, `526`, `541`, `607`, `705`, `793` | transactionnelle |
+| **Chaque acte sur le rattachement** (poser, détacher, basculer, réordonner, réparer) | `modals.js` : `1421` (`applyAttachment`), `1433` (`attachDetach`), `1455` (`attachMove`) — plus `793` (clustering, derrière garde `typeof`) | transactionnelle ; **un seul point de passage par famille d'action** |
+| Chaque `renderApp()` | `ui.js:380` (fin de `renderApp`, `ui.js:361-381`) | **donc indirectement après presque toute action** |
+| Changement de mode (concepteur ↔ consultation) | `ui.js:240`→`264` | idem (le changement d'**onglet**, `ui.js:84-88`, ne sauvegarde pas en soi) |
+| Changement de `pivotDate` | `ui.js:130-133` | idem (`invalidateRouteCache` + `renderApp` + sauvegarde explicite) |
+| Navigation jour (`changeDay` `ui.js:1492`→`1498` ; voyageur `changeTravelerDay` `ui.js:637`→`642`), réordonnancement des zones (`ui.js:383`→`395`) | `ui.js` | idem |
+| Clic carte sur une **extrémité** (départ / arrivée) | `map.js:151` (dans `onMapClick`) | ponctuel (les pointages spot / hôtel / bon plan **ne sauvent pas**, §10.4) |
+| Saisie du nom du voyage | `ui.js:122` | à chaque frappe |
+| **Auto-save périodique** | `ui.js:221-225` | toutes les **5 s** |
+| Fermeture de l'onglet | `ui.js:230-236` | `beforeunload` (+ `clearInterval` de l'auto-save) |
+| « Nouveau voyage » (`resetTrip`) | `state.js:954` (définition `934`) | ponctuel, derrière `confirm()` |
+| Import `.pvi` | `modals.js:1769` — **après** le gate de confirmation A3 (`1709-1724`) | ponctuel, **après validation par le rendu** |
 
-Total : **31 sites d'appel** explicites à `saveToLocalStorage()` — 17 dans `modals.js`, 10 dans `ui.js`
-(dont celui de `renderApp`, `ui.js:384`), 2 dans `map.js`, 2 dans `state.js` (`939` démo, `962` nouveau
-voyage) ; la définition est en `state.js:125`. Deux de ces appels sont doublés d'un garde-fou `typeof`
-(`ui.js:228-229` auto-save, `237-238` fermeture d'onglet) : ils peuvent être silencieusement ignorés.
+Total : **28 sites d'appel** explicites à `saveToLocalStorage()` — 17 dans `modals.js`, 9 dans `ui.js`
+(dont celui de `renderApp`, `ui.js:380`), 1 dans `map.js` (`151`), 1 dans `state.js` (`954`,
+`resetTrip`) ; la définition est en `state.js:127`. Deux de ces appels sont doublés d'un garde-fou
+`typeof` (`ui.js:222` auto-save, `231` fermeture d'onglet) : ils peuvent être silencieusement ignorés.
 
 Conséquences documentées :
 
@@ -388,20 +419,24 @@ Conséquences documentées :
    point) ; en revanche `renderApp()` **écrit systématiquement** alors qu'il est appelé par de
    simples changements d'affichage → sollicitation inutile d'IndexedDB 🟡, d'autant que chaque appel
    **rouvre la base** (`state.js:126`).
-2. ⚠️ **`saveToLocalStorage()` renvoie une promesse sans `await` ni `catch` sur 30 des 31 sites** :
-   la fonction **avale** l'erreur (`resolve()` inconditionnel, `state.js:128-134`) et ne log qu'en
-   console (`132`) → un échec de quota (photos base64 nombreuses) reste **invisible pour l'utilisateur** ;
-   la perte est silencieuse. Seul l'import `.pvi` attend réellement la sauvegarde (`modals.js:1825`).
+2. ⚠️ **`saveToLocalStorage()` renvoie une promesse sans `await` ni `catch` sur 27 des 28 sites** :
+   la fonction **avale** l'erreur (`resolve()` inconditionnel, `state.js:127-147`) et ne log qu'en
+   console → un échec de quota (photos base64 nombreuses) reste **invisible pour l'utilisateur** ;
+   la perte est silencieuse. Seul l'import `.pvi` attend réellement la sauvegarde (`modals.js:1769`) —
+   mais **rien ne remonte** : `saveToLocalStorage()` ne résout que `undefined`, erreur comprise
+   (`state.js:130-136`), alors le gate A3 garantit que l'utilisateur a voulu l'écrasement, pas que le
+   disque l'a enregistré (le cas reste ouvert, cf. A4).
 3. ✅ **Écart v2.4 résorbé** : le schéma est versionné (`STATE_SCHEMA_VERSION = 2`) et la montée
    v1→v2 est **exécutée dans la transaction de version**, avec copie de l'original sous
    `mainState.v1.bak` et rapport affiché au démarrage (§6.1, §7.6). Un champ renommé à l'avenir
    devra être traité par `migrateStateV1ToV2` (ou une `migrateStateV2ToV3`) — la complétion de
    `normalizeState` n'est plus le seul filet, elle en devient le **filet secondaire**.
-4. 🟡 `resetTrip()` (`state.js:942-964`) **demande `confirm()`** (rare dans le projet), passe par
+4. 🟡 `resetTrip()` (`state.js:934-956`) **demande `confirm()`** (`935`, l'un des sept dialogues natifs
+   du projet avec les six de `modals.js`), passe par
    `normalizeState` (donc `attach` propres et `schemaVersion` à jour), remet le nom à « Mon Voyage »,
    vide zones / hôtels / spots / bons plans / `customTransits` / `currentSelectedDay`, puis
    `invalidateRouteCache()` — mais **ne touche ni à `pivotDate`, ni à `departurePoint` / `arrivalPoint`**
-   (`949-951`) : le voyage repart de la date et des extrémités précédentes.
+   (`941-943`) : le voyage repart de la date et des extrémités précédentes.
 
 ### 6.3 Motifs récurrents : modale de saisie et acte de rattachement
 
@@ -454,25 +489,25 @@ Toutes les dates sont **dérivées**, jamais stockées : seul `pivotDate` (J+0) 
 
 | Fonction | Règle | Réf. |
 |---|---|---|
-| `deltaToDateObj(n)` | `new Date(appState.pivotDate)` puis `setDate(+n)` | `state.js:1253-1257` |
-| `deltaToDateStr(n)` | `.toISOString().split('T')[0]` | `state.js:1259-1261` |
-| `deltaToFormattedDateStr` / `deltaToShortDateStr` | locale `fr-FR` (longue / `dd/MM/yyyy`) | `state.js:1263-1272` |
-| `getZoneComputedDates(state)` | parcourt les zones **dans l'ordre** → `{checkinDay, checkoutDay, nights, rawNights, nightTransitArrival, nightTransitDeparture, nightTransitConsumed}` | `state.js:1393-1461` |
-| `getTotalDays(state)` | `max(1, max(checkoutDay) + 1)` | `state.js:1463-1471` |
-| `getZoneForDay(day)` | secteur dont `checkin ≤ day ≤ checkout` | `state.js:1474-1482` |
+| `deltaToDateObj(n)` | `new Date(appState.pivotDate)` puis `setDate(+n)` | `state.js:1244-1248` |
+| `deltaToDateStr(n)` | `.toISOString().split('T')[0]` | `state.js:1250-1252` |
+| `deltaToFormattedDateStr` / `deltaToShortDateStr` | locale `fr-FR` (longue / `dd/MM/yyyy`) | `state.js:1254-1263` |
+| `getZoneComputedDates(state)` | parcourt les zones **dans l'ordre** → `{checkinDay, checkoutDay, nights, rawNights, nightTransitArrival, nightTransitDeparture, nightTransitConsumed}` | `state.js:1384-1452` |
+| `getTotalDays(state)` | `max(1, max(checkoutDay) + 1)` | `state.js:1454-1462` |
+| `getZoneForDay(day)` | secteur dont `checkin ≤ day ≤ checkout` | `state.js:1465-1473` |
 
-Règles de calcul (`state.js:1406-1458`) :
+Règles de calcul (`state.js:1393-1450`) :
 
-1. `checkinDay = currentDay + (index === 0 ? nightTransitArrival : 0)` (`state.js:1440-1441`) — **une nuit
+1. `checkinDay = currentDay + (index === 0 ? nightTransitArrival : 0)` (`state.js:1431-1432`) — **une nuit
    de train n'est comptée qu'une fois**. Le même objet `CustomTransit` est lu deux fois : au **départ** de la
-   zone d'origine (`nightTransitDeparture`, `state.js:1424-1438`) et à l'**arrivée** dans la zone suivante
-   (`nightTransitArrival`, `state.js:1406-1422`, `parseInt(nightCount) || 1`, `state.js:1412`, `1419`). Comme
+   zone d'origine (`nightTransitDeparture`, `state.js:1414-1429`) et à l'**arrivée** dans la zone suivante
+   (`nightTransitArrival`, `state.js:1397-1412`, `parseInt(nightCount) || 1`, `state.js:1403`, `1410`). Comme
    la règle 3 a déjà avancé `currentDay` de ces nuits, seule la **première** zone subit un décalage à
    l'arrivée (personne ne la précède) ; `nightTransitArrival` reste renseigné pour toutes les zones
-   (`state.js:1451`) à des fins d'affichage ;
+   (`state.js:1442`) à des fins d'affichage ;
 2. `checkoutDay = checkinDay + rawNights`, `rawNights = parseInt(hôtel.nights) || 0` — **un transit de
-   nuit ne réduit jamais les nuits d'hôtel** (commentaire explicite `state.js:1442-1443`) ;
-3. `currentDay = checkoutDay + nightTransitDeparture` (`state.js:1458`) — le transit de nuit qui **part**
+   nuit ne réduit jamais les nuits d'hôtel** (commentaire explicite `state.js:1433-1435`) ;
+3. `currentDay = checkoutDay + nightTransitDeparture` (`state.js:1449`) — le transit de nuit qui **part**
    consomme des jours **après** le séjour : c'est là, et là seulement, que les nuits du train suivant une
    zone entrent dans le calendrier ;
 4. `nightTransitConsumed = arrival + departure` (`state.js:1454`) : c'est ce champ qui autorise une
@@ -523,28 +558,28 @@ Règles de calcul (`state.js:1406-1458`) :
   (`state.js:1333-1342`) — le **fuseau du navigateur n'intervient pas** dans l'heure affichée, seulement
   dans `timezoneDiff` : les deux colonnes ne sont pas dans la même référence.
 
-### 7.3 Ancrage géographique d'une zone (`getZoneAnchorPoint`, `state.js:980-1025`)
+### 7.3 Ancrage géographique d'une zone (`getZoneAnchorPoint`, `state.js:972-1017`)
 
-Ordre de repli (documenté `state.js:974-979`) :
+Ordre de repli (documenté `state.js:966-971`) :
 
-1. hôtel de la zone (si `lat`/`lng` définis) — `state.js:982-985` ;
+1. hôtel de la zone (si `lat`/`lng` définis) — `state.js:974-977` ;
 2. `toPoint` du transit **entrant** (`transit_dep_first` pour la 1re zone, sinon
-   `transit_<zonePrécédente>_<zone>`) — `state.js:994-1000` ;
-3. `fromPoint` du transit **sortant** (`transit_last_arr` pour la dernière) — `state.js:1002-1008` ;
+   `transit_<zonePrécédente>_<zone>`) — `state.js:986-992` ;
+3. `fromPoint` du transit **sortant** (`transit_last_arr` pour la dernière) — `state.js:994-1000` ;
 4. **v2.6 : première coordonnée valide de la séquence du conteneur entrant**
-   (`getContainerSequence(zoneTransitId)`, `state.js:1011-1019`) — remplace la lecture de `target`,
-   champ supprimé ; ⚠️ le commentaire de la ligne `state.js:1010` parle encore de « via target transit
+   (`getContainerSequence(zoneTransitId)`, `state.js:1003-1011`) — remplace la lecture de `target`,
+   champ supprimé ; ⚠️ le commentaire de la ligne `state.js:1002` parle encore de « via target transit
    inter-zone » ;
-5. sinon `null` + `console.warn('[ZoneAnchor] …')` (`state.js:1021-1024`) → distances de la zone
+5. sinon `null` + `console.warn('[ZoneAnchor] …')` (`state.js:1013-1016`) → distances de la zone
    réduites à 0 et trajet non calculable (`getTransitEnds` renvoie une extrémité `null`).
 
-L'identifiant du trajet est **reconstruit à la main** (`state.js:994-996`, `1002-1004`, `1011-1013`)
+L'identifiant du trajet est **reconstruit à la main** (`state.js:986-988`, `994-996`, `1003-1005`)
 plutôt que lu depuis `getTransits()` : toute évolution de la convention de nommage des jambes doit être
 reprise à trois endroits. La surcouche `customTransits` est, elle, lue en tolérant tableau **ou** objet
-(`state.js:990-992`, même tolérance dans `getTransits` `state.js:1490-1492` et
+(`state.js:982-984`, même tolérance dans `getTransits` `state.js:1482-1484` et
 `getZoneComputedDates`) — vestige du schéma v1 où `customTransits` était un dictionnaire.
 
-`getNearestZoneInfo(lat,lng)` (`state.js:1027-1050`) fait un plus-proche-voisin Haversine sur ces
+`getNearestZoneInfo(lat,lng)` (`state.js:1019-1042`) fait un plus-proche-voisin Haversine sur ces
 ancres : **seul** mécanisme de rattachement point→zone. Ni polygone, ni seuil : dès qu'une ancre
 existe, **tout point est attribué à une zone**, y compris à 8 000 km. Coût : il appelle
 `getZoneAnchorPoint` pour **chaque** zone, donc `getContainerSequence` (O(n items)) × O(zones)², à
@@ -733,9 +768,9 @@ Quatre fonctions assurent la bascule v1 → v2.6 et le maintien de l'invariant �
 
 | Moteur | Règles | Sortie | Branché ? |
 |---|---|---|---|
-| **`scanCoherenceIssues(s)`** (`state.js:821-856`) | 4 classes : `free` = items sans `attach` (simple compteur, `829`) ; `outOfRange` = journée ≥ `getTotalDays()` (`833-837`) ; `orphans` = `ref` qui ne désigne aucun trajet sorti de `getTransits` (`840-844`) ; `offTrack` = distance au tracé > `COHERENCE.LEG_OFF_TRACK_KM` = 60 km (`819`, `846-852`) | objet `{orphans[], offTrack[], outOfRange[], free}`, lignes `{itemType, id, name, cid, distanceKm?}` | ✅ **branché en v3** par `coherenceEngineAlerts` (`ui.js:1693-1746`, appel unique `ui.js:1694`) ; consommé aussi par `tests/test_v26_state.js:142`, `273`, `287`, `291`, `318`, `327` |
-| **`coherenceAlerts()`** (`ui.js:1624-1686`) | 3 règles historiques : zone sans hébergement et non couverte par une nuit de transit (`1633-1641`, `danger`) ; spot du jour hors du rayon de confort de l'hôtel, via `getDayTour(d)` filtré `kind === day` (`1647-1661`, `warning`) ; journée vide sans nuit de transit (`1667-1682`, `info`) — puis appel du moteur v3 (`1684`) | tableau `{type, key, text, actions[{key, label, run}]}` : le calcul ne touche plus le DOM | ✅ source unique du badge et de la liste |
-| **`checkCoherence()`** (`ui.js:1763-1809`) | rendu pur, ne décide rien | compteur `#alertBadge` (`1766-1770`) + liste `#coherenceList` (`1772-1809`) construite en `createElement` / `innerText` (`1788`) / `addEventListener`, boutons identifiés `coherence-<anomalie>-<action>` (`1798`) | ✅ bouton alerte → `openCoherenceModal()` (`ui.js:117`) ; `checkCoherence()` appelé par `renderApp()` **dans les deux modes** (`ui.js:385`) |
+| **`scanCoherenceIssues(s)`** (`state.js:815-850`) | 4 classes : `free` = items sans `attach` (simple compteur, `823`) ; `outOfRange` = journée ≥ `getTotalDays()` (`827-831`) ; `orphans` = `ref` qui ne désigne aucun trajet sorti de `getTransits` (`834-838`) ; `offTrack` = distance au tracé > `COHERENCE.LEG_OFF_TRACK_KM` = 60 km (`813`, `840-846`) | objet `{orphans[], offTrack[], outOfRange[], free}`, lignes `{itemType, id, name, cid, distanceKm?}` | ✅ **branché en v3** par `coherenceEngineAlerts` (`ui.js:1735-1788`, appel unique `ui.js:1736`) ; consommé aussi par `tests/test_v26_state.js:142`, `273`, `287`, `291`, `318`, `327` |
+| **`coherenceAlerts()`** (`ui.js:1666-1728`) | 3 règles historiques : zone sans hébergement et non couverte par une nuit de transit (`1675-1683`, `danger`) ; spot du jour hors du rayon de confort de l'hôtel, via `getDayTour(d)` filtré `kind === day` (`1689-1703`, `warning`) ; journée vide sans nuit de transit (`1707-1724`, `info`) — puis appel du moteur v3 (`1726`) | tableau `{type, key, text, actions[{key, label, run}]}` : le calcul ne touche plus le DOM | ✅ source unique du badge et de la liste |
+| **`checkCoherence()`** (`ui.js:1805-1851`) | rendu pur, ne décide rien | compteur `#alertBadge` (`1808-1812`) + liste `#coherenceList` (`1814-1851`) construite en `createElement` / `innerText` (`1830`) / `addEventListener`, boutons identifiés `coherence-<anomalie>-<action>` (`1840`) | ✅ bouton alerte → `openCoherenceModal()` (`ui.js:117`) ; `checkCoherence()` appelé par `renderApp()` **dans les deux modes** (`ui.js:380`) |
 
 - Depuis v3 les deux moteurs voient **la même chose** à l'écran : `orphans`, `outOfRange` et `offTrack`
   sont affichés (§14), chacun avec **au moins une** action corrective (EF-Q-04) —
@@ -932,10 +967,10 @@ enregistrée est perdue sans alerte si la modale est rouverte ou si `renderApp()
 
 | Étape | Implémentation | Réf. | Limite documentée |
 |---|---|---|---|
-| Sélection | `<input type="file" accept="image/*">` de la modale spot, `onchange="handlePhotoUpload(event, 'spot')"` | `pvi.html:468` → `modals.js:1549-1600` | un seul fichier (`modals.js:1550`), aucun contrôle de type/taille |
-| Lecture EXIF | `EXIF.getData(file)` puis tags `GPSLatitude(-Ref)`, `GPSLongitude(-Ref)` | `modals.js:1553-1557` | le paramètre `type` ne vaut jamais autre chose que `'spot'` (`pvi.html:468` est le seul appel) : le garde `type === 'spot'` (`modals.js:1562-1565`) est donc **le seul chemin possible**, et l'absence de champ photo pour un hôtel ou un bon plan rend le géotagage impossible ailleurs que sur un spot |
-| Conversion DMS→décimal | `convertDMSToDD(d,m,s,dir)`, signe inversé pour `S`/`W` | `modals.js:1602-1608` | suppose des tableaux `[deg,min,sec]` ; EXIF renvoie parfois des rationnels → 🟡 ⚠️ à confirmer sur JPEG réels |
-| Redimensionnement | `FileReader` → `Image` → `canvas`, côté max **800 px** (`modals.js:1576`), `toDataURL('image/jpeg', 0.7)` (`1588`) | `modals.js:1569-1599` | JPEG forcé (perte transparence) ; **orientation EXIF non lue** (aucun `getTag('Orientation')`) → photos pivotées possibles 🟡 |
+| Sélection | `<input type="file" accept="image/*">` de la modale spot, `onchange="handlePhotoUpload(event, 'spot')"` | `pvi.html:468` → `modals.js:1476-1527` | un seul fichier (`modals.js:1477`), aucun contrôle de type/taille |
+| Lecture EXIF | `EXIF.getData(file)` puis tags `GPSLatitude(-Ref)`, `GPSLongitude(-Ref)` | `modals.js:1480-1484` | le paramètre `type` ne vaut jamais autre chose que `'spot'` (`pvi.html:468` est le seul appel) : le garde `type === 'spot'` (`modals.js:1489-1492`) est donc **le seul chemin possible**, et l'absence de champ photo pour un hôtel ou un bon plan rend le géotagage impossible ailleurs que sur un spot |
+| Conversion DMS→décimal | `convertDMSToDD(d,m,s,dir)`, signe inversé pour `S`/`W` | `modals.js:1529-1535` | suppose des tableaux `[deg,min,sec]` ; EXIF renvoie parfois des rationnels → 🟡 ⚠️ à confirmer sur JPEG réels |
+| Redimensionnement | `FileReader` → `Image` → `canvas`, côté max **800 px** (`modals.js:1503`), `toDataURL('image/jpeg', 0.7)` (`1515`) | `modals.js:1496-1526` | JPEG forcé (perte transparence) ; **orientation EXIF non lue** (aucun `getTag('Orientation')`) → photos pivotées possibles 🟡 |
 | Stockage | base64 dans `spot.imageBase64`, donc dans l'enregistrement IndexedDB | lu de la vignette visible `modals.js:103-108`, écrit en `120` / `131`, re-prévisualisé en `65-67` | ~100-200 ko/image, réécrits par l'auto-save 5 s |
 | Retrait | `removeSpotImage` (`modals.js:182-192`) ; `saveSpot` relit la vignette visible | `modals.js:103-108` | si la prévisualisation est masquée au moment de l'enregistrement, `imageBase64` est **écrasé à `null`** (`modals.js:105`, `120`) |
 | Export | base64 extraite dans `images/spot_<id>.jpg`, remplacée par `imagePath` | `modals.js:1627-1632` (dans `exportZIP`, `1610-1652`) | allège le `.pvi` (et supprime `routeCache`) ; l'import les réinjecte (`modals.js:1785-1792`) |
@@ -1078,62 +1113,69 @@ Observations :
 
 | Aspect | Constat |
 |---|---|
-| Tests automatisés | **Deux harnais maison** dans `tests/`, sans framework, sans `package.json`, sans CI : `test_v26_state.js` (454 lignes, 5 rubriques — `A. Schema + conversion v1 -> v2` `90`, `B. Ecriture unique + tournee du jour` `167`, `C. Remap par position de jambe` `260`, `D. Cohérence et libellés` `305`, `E. Calendrier J+n : trains de nuit` `362` — 33 assertions) et `test_v26_ui.js` (**1 178** lignes, **12** rubriques — `A. Rendus` `429`, `E. Roadbook` `675`, `E2. Roadbook lavé` `709`, `F. Persistance` `740`, `G. Contrats DOM` `798`, `G2. Cohérence branchée` `912`, `H. Non-régression complète` `973`, `I. Carte` `987`, `J. Rendus hostiles` `1103` — **44 validations** à l'exécution, 77/77 verts avec le harnais d'état). Lancement manuel : `node tests/test_v26_state.js` puis `node tests/test_v26_ui.js` ; aucun runner, aucun rapport, aucun seuil. |
-| Mécanique des harnais | Les sources sont lus **tels que sur disque** et évalués dans un contexte `vm` : `state.js` seul, sans DOM ni IndexedDB (`tests/test_v26_state.js:21-30` exporte 21 fonctions) ; puis `state.js` + `modals.js` + `ui.js` sur faux DOM, `map.js` écarté au démarrage car Leaflet réel est impossible (`tests/test_v26_ui.js:2-10`) — la rubrique `I` l'évalue **en fin de parcours** dans le même contexte, avec un stub Leaflet qui enregistre les popups et les chaînes `divIcon` (`tests/test_v26_ui.js:268-288`, `:314-315`) ; le faux DOM marque le HTML provenant de `textContent` (`_fromText`, `:70`, `:89`) pour que la rubrique `J` ne compare que de vrais `innerHTML`, et il retient **chaque** nœud créé (`allEls`, `:41-43`, `:55`) — sans quoi les gabarits `createElement` dépourvus d'`id` échapperaient au contrôle. Assertion maison `ok(label, fn)` qui compte `pass`/`fail` et affiche les deux premières lignes de pile (`test_v26_ui.js:29-36`). ⚠️ `assert.deepStrictEqual` est **réassigné** en `assert.deepEqual` pour absorber la différence de prototypes entre contextes (`test_v26_state.js:10-12`, `test_v26_ui.js:26`) : les comparaisons ne sont plus strictes. Rien ne vérifie le rendu visuel, les styles, le vrai IndexedDB ni les requêtes réseau. |
-| Lavage côté harnais | La rubrique `J` (`tests/test_v26_ui.js:1103`) rejoue **tous** les rendus avec un état hostile — `<img src=x onerror=alert(1)>` dans les noms, `javascript:` dans les URL, `data:text/html` dans les images, coordonnées écrites en texte, identifiants contenant `'`, et un `currentSelectedDay` qui tente de fermer le `onclick` (`:1134-1136`) — puis refuse toute balise dans le HTML produit (`:1147-1150`, la portion fautive est citée dans le message d'échec), tout `href="javascript:`, toute couleur non lavée dans un `style`, tout argument non numérique dans un `centerMapOnCoords` ou un `dayCid` (`:1157-1169`). La rubrique `I` (`:987`) fait la même chose pour la carte, popup comprise. C'est ce vidage élargi à tous les nœuds qui a révélé le dernier libellé échappé tardivement (`ui.js:1227`). |
-| Outillage | Aucun bundler, aucun formateur, aucun lint, aucune CI ; `pvi.html` charge les scripts directement, dans l'ordre (§2.4) ; `ui.planning.js` (373 lignes, `renderPlanningByDay`, `detachSpotFromDay`…) n'est référencé par **aucune** balise `<script>` → troisième copie morte de l'onglet Planning (constat A10) |
+| Tests automatisés | **Deux harnais maison** dans `tests/`, sans framework, sans `package.json`, sans CI : `test_v26_state.js` (**489** lignes, 5 rubriques — `A. Schema + conversion v1 -> v2`, `B. Ecriture unique + tournee du jour`, `C. Remap par position de jambe`, `D. Cohérence et libellés` (+ gardes d'import A3), `E. Calendrier J+n : trains de nuit` — **36 assertions**) et `test_v26_ui.js` (**1 455** lignes — `A. Rendus`, `E. Roadbook`, `E2. Roadbook lavé` `:709`, **`F. Persistance + import confirmé` `:740`**, `G. Contrats DOM` `:879`, **`Purge` `:904`**, **`Handlers inline pvi.html` `:951`**, **`Handlers de gabarit JS` `:981`**, `G2. Cohérence branchée` `:1154`, `H. Non-régression complète` `:1215`, `I. Carte` `:1229`, `J. Rendus hostiles` `:1380` — **53 validations** à l'exécution, **89/89** verts avec le harnais d'état). Les ancres `:ligne` de cette ligne sont les seules tenues à jour ; les autres rubriques se retrouvent au titre. Lancement manuel : `node tests/test_v26_state.js` puis `node tests/test_v26_ui.js` ; aucun runner, aucun rapport, aucun seuil. |
+| Mécanique des harnais | Les sources sont lus **tels que sur disque** et évalués dans un contexte `vm` : `state.js` seul, sans DOM ni IndexedDB (`tests/test_v26_state.js:21-38` exporte 39 noms — les trois gardes d'import A3 y figurent depuis le 2026-12-10) ; puis `state.js` + `modals.js` + `ui.js` sur faux DOM, `map.js` écarté au démarrage car Leaflet réel est impossible (`tests/test_v26_ui.js:2-10`) — la rubrique `I` l'évalue **en fin de parcours** dans le même contexte, avec un stub Leaflet qui enregistre les popups et les chaînes `divIcon` (`tests/test_v26_ui.js:268-288`, `:314-315`) ; le faux DOM marque le HTML provenant de `textContent` (`_fromText`, `:70`, `:89`) pour que la rubrique `J` ne compare que de vrais `innerHTML`, et il retient **chaque** nœud créé (`allEls`, `:41-43`, `:55`) — sans quoi les gabarits `createElement` dépourvus d'`id` échapperaient au contrôle. Assertion maison `ok(label, fn)` qui compte `pass`/`fail` et affiche les deux premières lignes de pile (`test_v26_ui.js:29-36`). ⚠️ `assert.deepStrictEqual` est **réassigné** en `assert.deepEqual` pour absorber la différence de prototypes entre contextes (`test_v26_state.js:10-12`, `test_v26_ui.js:26`) : les comparaisons ne sont plus strictes. ⚠️ Le stub IndexedDB du harnais UI ne résout ses requêtes **que** quand le pompage de timers tourne (`settle`, `:646`) : un `await` direct sur `saveToLocalStorage()` y suspendrait le test sans erreur — c'est ce qu'a coûté le premier câblage du cas A3, et ce que contourne `runImport()` (`:827-832`). Rien ne vérifie le rendu visuel, les styles, le vrai IndexedDB ni les requêtes réseau. |
+| Lavage côté harnais | La rubrique `J` (`tests/test_v26_ui.js:1380`) rejoue **tous** les rendus avec un état hostile — `<img src=x onerror=alert(1)>` dans les noms, `javascript:` dans les URL, `data:text/html` dans les images, coordonnées écrites en texte, identifiants contenant `'`, et un `currentSelectedDay` qui tente de fermer le `onclick` (`:1412-1413`) — puis refuse toute balise dans le HTML produit (`:1424-1428`, la portion fautive est citée dans le message d'échec), tout `href="javascript:`, toute couleur non lavée dans un `style`, tout argument non numérique dans un `centerMapOnCoords` ou un `dayCid` (`:1429-1446`). La rubrique `I` (`:1229`) fait la même chose pour la carte, popup comprise (`:1320-1338`). C'est ce vidage élargi à tous les nœuds qui a révélé le dernier libellé échappé tardivement (`ui.js:1227`). |
+| Outillage | Aucun bundler, aucun formateur, aucun lint, aucune CI ; `pvi.html` charge les scripts directement, dans l'ordre (§2.4) ; `ui.planning.js` (379 lignes, `renderPlanningByDay`, `detachSpotFromDay`…) n'est référencé par **aucune** balise `<script>` → troisième copie morte de l'onglet Planning, déclarée HORS SERVICE en tête de fichier depuis la purge (constat A10) |
 | Types | JavaScript `var`/`let` non typé, aucune JSDoc de type ; `parseFloat`/`parseInt` sans contrôle de `NaN` à l'écriture (`modals.js:97-98` spot, `238-244` hôtel, `491-492` bon plan, `582-583` extrémité, `661-666` transit, `709` clustering), mais complétions défensives à la lecture dans `normalizeState` (`state.js:614-635`) ; le contrat `attach` est validé par `normalizeAttachments` (`state.js:523-…`) plutôt que par le type |
-| Conventions de nommage | anglophone pour la structure (`zones`, `hotels`, `dailyItineraries`), **francophone pour le métier** (`bonsPlans`, `transit_dep_first`, `modeValues` en français) ; identifiants DOM en camelCase préfixés par l'entité (`spotLat`, `hotelNights`) ; helpers v2.4 encore marqués `_v24…` (`modals.js:869`, `920`) et homonymes répartis entre code chargé et code mort (`getZoneForDay` : `state.js:1474` **et** `ui.planning.js:294`) |
+| Conventions de nommage | anglophone pour la structure (`zones`, `hotels`, `dailyItineraries`), **francophone pour le métier** (`bonsPlans`, `transit_dep_first`, `modeValues` en français) ; identifiants DOM en camelCase préfixés par l'entité (`spotLat`, `hotelNights`) ; les helpers v2.4 marqués `_v24…` ont **disparu du code chargé** avec le peigne (purge 2026-12-10) et les homonymes entre code chargé et code mort ne survivent plus que dans `ui.planning.js` (`getZoneForDay` : `state.js` **et** `ui.planning.js:300`) |
 | Commentaires | en français, denses dans `state.js` (règles métier, leçons numérotées type « leçon de ARC-19 », `state.js:1688`) ; les quatre fichiers chargés portent bien un en-tête de bloc, mais **figé sur l'intention d'origine** : « Version finale avec gestion complète du Night Transit » (`state.js:3`), « Version mise à jour avec prise en charge des transits de nuit » (`modals.js:3`, `map.js:3`) — **aucune mention du schéma v2.6 ni du contrat `attach`** ; seul `modals.js` est découpé en sections numérotées (`// 1. GESTION DES MODALES`, `modals.js:6-8`) |
 | Journalisation | 89 appels `console.*` dans les quatre fichiers chargés, sans niveau ni commutateur ; le chemin chaud carte est bavard (`quickAdd`, `map.js:321-365`) et **chaque vidange du cache écrit une ligne** (`state.js:1756`) — donc 20 à 30 lignes par session ; aucun préfixe de module, le log de production et celui des harnais se ressemblent |
-| Gestion d'erreur | `try/catch` concentrés dans `state.js` (8 blocs : IndexedDB `81`, `107`, `131-165`, OSRM `1710-1737`) et dans `modals.js` (15 blocs : lecture photo `793`, autocomplétion d'adresses `979`, `1052`, `1125`, `1198`, `1639`, import `.pvi` segmenté par étapes avec message causal — `fail` + `PVI_IMPORT_CAUSES`, `modals.js:1688-1703`, `1762-1780` — et rollback si `renderApp()` lève, `modals.js:1817-1823`) ; **zéro** `try` dans `map.js` (les cinq `fetch` Nominatim de `map.js:160-252` peuvent lever) et **un seul** `catch` dans `ui.js` (recalcul OSRM, `ui.js:24`). Réponses utilisateur : 12 `alert(` bloquantes / 7 `confirm(` dans le code chargé, plus un bandeau non bloquant `showAppFeedback` (`state.js:863-898`) appelé à **12 reprises** — démarrage (`ui.js:202`), rattachements (`state.js:883-890`, `modals.js:1475`, `1486`, `1502`, `1513`, `1523`, `1536`), import (`modals.js:1836`) : deux régimes d'information coexistent pour un même événement, l'un modal et bloquant, l'autre éphémère |
+| Gestion d'erreur | `try/catch` concentrés dans `state.js` (9 blocs : service worker `8`, IndexedDB `85`, `116`, `133-163`, lecture `194`, OSRM `1726`) et dans `modals.js` (15 blocs : lecture photo `813`, clustering `935`, autocomplétion d'adresses `1008`, `1081`, `1154`, export `1575`, import `.pvi` segmenté par étapes avec message causal — `fail` + `PVI_IMPORT_CAUSES`, `modals.js:1688-1703`, images `1731-1735` — et rollback si `renderApp()` lève, `modals.js:1761-1767`, le refus du gate A3 court-circuitant tout cela en `1719-1723`) ; **zéro** `try` dans `map.js` (les cinq `fetch` Nominatim de `map.js:160-252` peuvent lever) et **un seul** `catch` dans `ui.js` (recalcul OSRM, `ui.js:24`). Réponses utilisateur : 14 `alert(` bloquantes / 7 `confirm(` dans le code chargé, plus un bandeau non bloquant `showAppFeedback` (`state.js:857-865`) appelé à **12 reprises** — démarrage (`ui.js:196`), rattachements (`state.js:877-884`, `modals.js:1402`, `1413`, `1429`, `1440`, `1450`, `1463`), import (`modals.js:1721` annulé, `1780` migré) : deux régimes d'information coexistent pour un même événement, l'un modal et bloquant, l'autre éphémère — et l'import `.pvi` combine les deux (`showAppFeedback` **puis** `alert`, `1780` puis `1783`/`1790`) |
 | Accessibilité | contraste des couleurs de zone calculé pour le texte (§13.2), thème sombre ; mais **0 `aria-*`, 0 `role`, 0 `alt`, 0 `tabindex`** dans `pvi.html` et les quatre fichiers applicatifs (comptage outillé), **43 `<label>` dont aucun avec `for`**, **aucune écoute `keydown`/`Escape` nulle part** (les modales sont insensibles à Échap et ne se ferment pas au clic sur le fond), `openModal`/`closeModal` = simple `classList.add/remove('hidden')` sans piège à focus ni restitution du focus à la fermeture (`modals.js:10-22`) 🟠 |
-| Performance | Aucune mémoïsation. `renderApp()` rejoue **tout** l'arbre à chaque opération : garde de jour + `renderTimelineHeader`, puis soit la vue voyageur (`renderTravelerUI`, qui calcule **tous** les jours et `getDayContextDescription` pour chacun), soit les cinq rendus du mode concepteur (`renderStructureUI` + `renderPlanningUI` + `renderAllSpotsUI` + `renderMapMarkers`), puis `checkCoherence()` **dans les deux modes** depuis v3, puis `saveToLocalStorage()` — le tout en synchrone (`ui.js:367-387`) ; sauvegarder une modale déclenche `renderApp()` (**18 sites** dans `modals.js`, de `144` à `1821`). Les chemins chauds sont recalculés à chaque appel : `getZoneAnchorPoint` / `getNearestZoneInfo` (`state.js:980-1025`, `1027-1050`) sont invoqués à **chaque clic carte** (`map.js:104`, `145`) sans cache de l'ancre ni de la matrice de distances ; `coherenceAlerts` rappelle `getDayTour` par jour dans une double boucle (`ui.js:1645`, `1666`), puis `scanCoherenceIssues` balaye toute la banque (`ui.js:1691`). Les tracés OSRM partent **en boucle `await` séquentielle**, une jambe par jambe puis un jour par jour (`ui.js:1813-1828`, `1830-1849`), sans `Promise.all`. L'écriture IndexedDB est elle aussi **full-state** (`state.js:125-134`, `154-163`) 🟡 (constat A25) |
+| Performance | Aucune mémoïsation. `renderApp()` rejoue **tout** l'arbre à chaque opération : garde de jour + `renderTimelineHeader`, puis soit la vue voyageur (`renderTravelerUI`, qui calcule **tous** les jours et `getDayContextDescription` pour chacun), soit les cinq rendus du mode concepteur (`renderStructureUI` + `renderPlanningUI` + `renderAllSpotsUI` + `renderMapMarkers`), puis `checkCoherence()` **dans les deux modes** depuis v3, puis `saveToLocalStorage()` — le tout en synchrone (`ui.js:367-387`) ; sauvegarder une modale déclenche `renderApp()` (**18 sites** dans `modals.js`, de `144` à `1748`). Les chemins chauds sont recalculés à chaque appel : `getZoneAnchorPoint` / `getNearestZoneInfo` (`state.js:980-1025`, `1027-1050`) sont invoqués à **chaque clic carte** (`map.js:104`, `145`) sans cache de l'ancre ni de la matrice de distances ; `coherenceAlerts` rappelle `getDayTour` par jour dans une double boucle (`ui.js:1645`, `1666`), puis `scanCoherenceIssues` balaye toute la banque (`ui.js:1691`). Les tracés OSRM partent **en boucle `await` séquentielle**, une jambe par jambe puis un jour par jour (`ui.js:1813-1828`, `1830-1849`), sans `Promise.all`. L'écriture IndexedDB est elle aussi **full-state** (`state.js:125-134`, `154-163`) 🟡 (constat A25) |
 | Frictions UX | `prompt()`/`alert()`/`confirm()` natives pour les flux structurants (cf. ligne « Gestion d'erreur ») ; chiffrage des km affiché comme un chiffre exact alors qu'il s'agit d'un ordre de grandeur routier (§7.6) ; **plus aucune limite** de points par jour ni par zone : `dayMaxSpots` a disparu du schéma v2.6 (0 occurrence dans le projet, modale de zone incluse) et `dayTypes.spotsCount` n'est qu'un **budget indicatif** affiché en badge (§10.1) ; la règle « un seul trajet par jour » n'est **jamais vérifiée à l'écriture** — elle n'existe qu'en lecture, par `transits.filter(…)[0]` (`state.js:1545-1546`, `ui.js:445-446`, `626-627`, `1924-1925`, `1953`), alors que le calcul de tournée sait gérer une liste (`state.js:1606-1608`, `ui.js:784-786`) : un 2ᵉ trajet posé le même jour est donc compté mais invisible (constat A26) ; `saveToLocalStorage()` jamais attendue (A4) ; 5 `required` seulement dans tout le HTML (§11.1) ; aucun `Ctrl+Z` ni historique (une suppression de zone est définitive) |
 
 ## 17. Registre des constats (priorisés)
 
-31 constats, dont **5 clos** (A2 et A22 en v2.6 par la refonte de l'import, A31 par le correctif de
-calendrier, A16 et A24 par la passe v3) et **A1 fermé sur tout le code chargé** par la vague 1 de lavage
-(primitives `state.js:1810-1960`, §15) suivie d'une passe d'audit : il n'en reste que le **code mort**
-(A10, A15, A28) et la branche non-HTML de A21. Il demeure donc **1 🔴 P1** ouvert (A3, import sans confirmation), **2 🟠 P1**
-(A4, A5 — persistance et coordonnées écrites sans contrôle) et un socle 🟠/🟡 de P2-P3.
-Ordre de traitement conseillé : A3 → A4 → A5 (frontière d'écriture et données écrites),
-puis A10/A15/A28 (code mort, dernier vecteur de A1), puis A6/A7 (cache, services), le reste en fonction
-des irritants utilisateurs.
+31 constats, dont **8 clos** (A2 et A22 en v2.6 par la refonte de l'import, A31 par le correctif de
+calendrier, A16 et A24 par la passe v3, **A23 et A28 par la purge du 2026-12-10** — constante et bloc
+morts supprimés plutôt que raccords, **A3 par le gate de confirmation du 2026-12-10**) et **A1 fermé
+sur tout le code chargé** par la vague 1 de lavage
+(primitives `state.js` en fin de fichier, §15), d'une passe d'audit, puis de la suppression du dernier
+vecteur mort du build (peigne v1, doublons de `map.js`). Reste hors champ : `help.html` (A21) et
+`ui.planning.js` (A10, **non chargé**). Il ne demeure **aucun 🔴 P1 ouvert** — le dernier, A3, est clos
+depuis le 2026-12-10 — mais **2 🟠 P1** restent là (A4, A5 — persistance et coordonnées écrites sans
+contrôle ; A5 n'est corrigé **que** sur le chemin des
+bornes) et un socle 🟠/🟡 de P2-P3.
+Ordre de traitement conseillé : **A4 → A5** (frontière d'écriture et données écrites, en étendant à
+spot / hôtel / bon plan la validation déjà posée sur `saveEndpoint`), puis A10 (dernier fichier mort),
+puis A6/A7 (cache, services), le reste en fonction des irritants utilisateurs. L'écriture confirmée
+qu'A3 a ajoutée à l'import **ne dispense pas** de A4 : elle garantit que l'utilisateur n'est pas
+surdé, pas que le disque a accepté.
 
 | # | Constat | Impact utilisateur | Sév. | Preuve |
 |---|---|---|---|---|
-| A1 | 🟢 **fermé en vague 1 sur tout le code chargé** — plus aucune donnée de l'état n'est interpolée brute dans `innerHTML`, un `href`, un `src`, un `style` ou un gestionnaire en ligne. Les popups de carte sont des nœuds `createElement` (`map.js:421-462`) et l'unique chaîne Leaflet (`L.divIcon`) ne reçoit que des constantes internes + `coordArg` (`map.js:395-415`) | un `.pvi` tiers ne peut plus exécuter de HTML/JS à l'ouverture ; les 47 gestionnaires restants prennent leurs arguments via `jsArg()` | 🟢 P1 → 🟡 P2 (reste : code mort + `help.html`) | `state.js:1810-1960` (13 primitives) ; `map.js:12-69` (marqueurs), `383-479` ; `ui.js:1867-2084` (roadbook), `ui.js:408-1600` (rendus automatiques), `ui.js:1227` (libellé de jambe, trouvé par l'audit), `ui.js:353`/`418`/`1307` (`dayIndex`) ; preuves `tests/test_v26_ui.js:987` (rubrique `I`), `:709` (`E2`), `:1103` (`J` — le vidage parcourt désormais **tout** nœud créé, pas seulement ceux porteurs d'un `id`). **Non couvert** : `_v24PeigneSpotSansAppel` / `_v24PeigneBpSansAppel` (`modals.js:877-916`, `928-967`, morts — A28), `ui.planning.js` (A10) et l'injection du fichier `help.html` (A21) |
-| A2 | ✅ **clos en v2.6** — `accept=".pvi,.zip,.json"` : le format est désormais déterminé par **signature binaire** (`PK\x03\x04`, `modals.js:1707-1709`), un fichier plat est décodé comme JSON (`1711-1715`), et le ZIP tolère `voyage.json` / `data.json` / `state.json` ou **un unique `.json` à la racine** (`PVI_ENTRY_CANDIDATES` `1695`, `1722-1733`) | plus de message trompeur sur `voyage.json` | ✅ clos | `modals.js:1701-1738` vs `pvi.html:140` |
-| A3 | Import **sans `confirm()`** : l'état en cours est remplacé dès que le paquet se lit ; la seule protection est le rollback mémoire si `renderApp()` lève, et l'écriture IndexedDB ne suit qu'après | un voyage importé valide mais faux écrase le voyage affiché, sans copie de secours persistante (le fichier d'origine, lui, reste intact) | 🔴 P1 | `modals.js:1810-1841` (aucun `confirm`, `previous` `1811`, restauration `1835`, `saveToLocalStorage()` attendue `1840`) |
-| A4 | `saveToLocalStorage()` jamais attendue ni catchée | perte silencieuse si quota (photos base64) | 🟠 P1 | `state.js:125-160`, appel nu `ui.js:384` |
-| A5 | `parseFloat` non validé sur les coordonnées | `NaN` persisté, marqueurs et distances cassés | 🟠 P1 | `modals.js:97-98` (spot), `238-239` + `244` (hôtel), `491-492` (bon plan), `582-583` (extrémité) ; repli d'affichage seulement (`state.js:1014-1016`) |
-| A6 | `invalidateRouteCache()` vide **tout** le cache et est appelée sur toute micro-modification | N+M requêtes OSRM séquentielles à chaque édition | 🟠 P2 | définition `state.js:1752-1757` + **26 sites d'appel** (17 `modals.js`, 5 `ui.js`, 2 `map.js`, 2 `state.js`), dont 16 sous garde `typeof … === 'function'` |
-| A7 | `isCacheStale` écrit 6 fois, lu 0 fois (sauf normalisation à l'import) | aucune alerte « durées périmées » alors que le drapeau existe pour ça | 🟠 P2 | `state.js:53`, `629`, `1754` ; `ui.js:22`, `209` ; `modals.js:1819` |
+| A1 | 🟢 **fermé en vague 1 sur tout le code chargé** — plus aucune donnée de l'état n'est interpolée brute dans `innerHTML`, un `href`, un `src`, un `style` ou un gestionnaire en ligne. Les popups de carte sont des nœuds `createElement` (`map.js:421-462`) et l'unique chaîne Leaflet (`L.divIcon`) ne reçoit que des constantes internes + `coordArg` (`map.js:395-415`) | un `.pvi` tiers ne peut plus exécuter de HTML/JS à l'ouverture ; les **44** gestionnaires de gabarit restants prennent leurs arguments via `jsArg()` | 🟢 P1 → 🟢 **clos sur le build** (reste : `help.html`) | primitives en fin de `state.js` ; fabricants de marqueurs dans `map.js` (rubrique `I` du harnais) ; roadbook et rendus automatiques de `ui.js` (`esc`, `safeColor`, `jsArg`, `dayIndex`) — **les numéros de ligne de cette preuve sont périmés, cf. règle d'ancres en tête** ; preuves `tests/test_v26_ui.js:1156` (rubrique `I`), `:711` (`E2`), `:1312` (`J` — le vidage parcourt désormais **tout** nœud créé, pas seulement ceux porteurs d'un `id`), `:900` (chaque `onclick` de gabarit pointe sur une fonction définie). **Non couvert** : il ne reste que `ui.planning.js` (A10, **non chargé**, schémas pré-A1 intacts) et l'injection du fichier `help.html` (A21) — le peigne v1, dernier vecteur mort du build, a été supprimé (A28) |
+| A2 | ✅ **clos en v2.6** — `accept=".pvi,.zip,.json"` : le format est désormais déterminé par **signature binaire** (`PK\x03\x04`, `modals.js:1620-1622`), un fichier plat est décodé comme JSON (`1624-1626`), et le ZIP tolère `voyage.json` / `data.json` / `state.json` ou **un unique `.json` à la racine** (`PVI_ENTRY_CANDIDATES` `1607`, `1634-1647`) | plus de message trompeur sur `voyage.json` | ✅ clos | `modals.js:1613-1654` vs `pvi.html:140` |
+| A3 | ✅ **clos le 2026-12-10** — l'écrasement est **demandé avant d'être commis** : le gate arrive après lecture et validation du paquet (donc avec le vrai nom du voyage entrant), ne sonne que si le voyage affiché porte des saisies (`tripHasData`), dénombre ce qui est perdu (`describeTripContents`), et un refus laisse tout en place + vide le champ fichier. Le rollback mémoire sur échec de `renderApp()` reste en dessous | plus de voyage perdu par un `.pvi` valide mais faux ; reste que la copie de secours **persistante** n'existe pas (cf. A4 pour l'écriture) | 🔴 P1 → ✅ clos | `modals.js:1709-1724` (gate), `1740`/`1764` (`previous` + restauration), `1769` (`saveToLocalStorage()` attendue) ; gardes `state.js:903-932` ; preuves `tests/test_v26_state.js` rubrique `D` (3 cas) et `tests/test_v26_ui.js:798-877` (parcours complet refus → confirmation → voyage vide) |
+| A4 | `saveToLocalStorage()` jamais attendue ni catchée | perte silencieuse si quota (photos base64) | 🟠 P1 — **prochaine cible de la roadmap** | définition `state.js:127-147` (`resolve()` inconditionnel, `130-136`), appel nu `ui.js:380` ; 27 des 28 sites ignorent la promesse (§6.2) |
+| A5 | `parseFloat` non validé sur les coordonnées | `NaN` persisté, marqueurs et distances cassés | 🟠 P1 — **corrigé sur les bornes** (name + `±90`/`±180` + champ vide refusé, `modals.js:571-608`), reste ouvert sur spot / hôtel / bon plan | `modals.js:97-98` (spot), `238-239` + `244` (hôtel), `491-492` (bon plan) ; l'extrémité ne passe plus par `parseFloat` nu (preuves `tests/test_v26_ui.js:1026`, `:1262`) ; repli d'affichage `coordPair` (`state.js` fin de fichier) |
+| A6 | `invalidateRouteCache()` vide **tout** le cache et est appelée sur toute micro-modification | N+M requêtes OSRM séquentielles à chaque édition | 🟠 P2 | définition `state.js:1743-1748` + **22 sites d'appel** (17 `modals.js`, 3 `ui.js` `18`/`131`/`393`, 1 `map.js` `148`, 1 `state.js` `953`), dont 14 sous garde `typeof … === 'function'` |
+| A7 | `isCacheStale` écrit 6 fois, lu 0 fois (sauf normalisation à l'import) | aucune alerte « durées périmées » alors que le drapeau existe pour ça | 🟠 P2 | `state.js:53`, `623`, `1745` ; `ui.js:22`, `203` ; `modals.js:1748` |
 | A8 | Identifiants `préfixe_<Date.now()>` | collision possible (créations en série dans la même milliseconde) | 🟡 P2 | `modals.js:124` (spot), `265` (hôtel), `418` (zone), `510` (bon plan) ; seuls les clusters ajoutent un suffixe (`750`, `763`) |
 | A9 | Nuits lues uniquement sur le **premier** hôtel de la zone | nuits d'un 2ᵉ hôtel ignorées du calendrier, donc des dates de zone et de l'alerte de cohérence | 🟡 P2 | `state.js:1403-1404` (`hotels.find(… zoneId)`), répliqué `ui.js:1629-1644` |
-| A10 | `ui.planning.js` (373 lignes, dernière mouture du vieil onglet) n'est chargé par **aucune** balise `<script>` de `pvi.html`, alors qu'il redéclare `getZoneForDay`, `getDaySpots`, `getTransits`-like et `detachSpotFromDay` | risque de corriger le mauvais fichier (dont 4 masquages silencieux, A15) ; ~370 lignes de dette à purger | 🟡 P2 | `ui.planning.js:5`, `190`, `294`, `317` ; aucun `<script src>` correspondant dans `pvi.html` |
+| A10 | `ui.planning.js` (**379** lignes, dernière mouture du vieil onglet) n'est chargé par **aucune** balise `<script>` de `pvi.html`, alors qu'il redéclare `getZoneForDay`, `getDaySpots`, `getTransits`-like et `detachSpotFromDay` ; depuis la purge, il appelle en outre **deux fonctions qui n'existent plus** (`unassignSpot`, `unassignBonPlan`) — réinclure le fichier lèverait une `ReferenceError` | risque de corriger le mauvais fichier ; ~380 lignes de dette à purger | 🟡 P2 — **en-tête « HORS SERVICE » posé** (`ui.planning.js:1-11`), fichier conservé pour l'historique | `ui.planning.js:196`, `300`, `323` ; liste des scripts vérifiée par `tests/test_v26_ui.js:823` (rubrique « Purge », point 6) |
 | A11 | Fuseau déduit de la longitude (`Math.round((lon + 7.5) / 15)`, `state.js:1369`), DST calée sur le mois uniquement et désactivée sous l'équateur (`1376-1382`) | heures de lever/coucher de soleil fausses de ±1 h hors Europe, davantage en Amérique du Sud / Asie du Sud-Est | 🟡 P2 | `state.js:1368-1382`, consommé par `getSunTimes` (`state.js:1280-1345`) |
 | A12 | `manifest.json` / `sw.js` référencés mais absents | installation et offline réel impossibles, 404 en console | 🟡 P2 | §2.3 |
-| A13 | Tuiles jamais adaptées au thème sombre : `updateMapTileLayer` est **appelée sous garde** (`typeof … === 'function'`) mais **nulle part définie** ; la couche est créée une fois pour toutes en `ui.js:150-152` | carte éblouissante de nuit, bascule de thème sans effet sur la carte | 🟡 P3 | `ui.js:81-83` (appel), `pvi.html:732-733` (second appel), aucune définition dans les 5 fichiers |
-| A14 | Re-render intégral à chaque action : `renderApp()` rejoue toute l'application, y compris l'onglet non affiché | perte de focus dans un champ en cours de saisie, flicker, passage à l'échelle limité | 🟡 P3 | `ui.js:367-387` ; **18 appels** depuis `modals.js` (`144`, `166`, `283`, `295`, `338`, `373`, `433`, `448`, `529`, `544`, `596`, `697`, `782`, `1508`, `1520`, `1542`, `1833`, `1836`) |
-| A15 | Doublon `searchSpotAddress`/`searchHotelAddress`/`searchBpAddress`/`searchEndpointAddress` : celles de `map.js:167-243` sont **masquées** par celles de `modals.js:975-1221` (chargé après) ; de plus Nominatim est appelé sans `limit` / `accept-language` / `email=` / throttle / cache | modifier la recherche d'adresse dans `map.js` n'a **aucun effet** ; résultats non localisés, 429 possibles | 🟠 P2 | `map.js:167`, `190`, `213`, `236` vs `modals.js:975`, `1048`, `1121`, `1194` (ordre de chargement `pvi.html:744` puis `747`) |
-| A16 | ✅ **clos en v3** — `checkCoherence` était suspendu en mode consultation | le badge d'alerte restait affiché mais périmé dès que l'on passait en consultation après une édition (contradiction avec EF-Q-02 / EF-Q-08) | ✅ clos | `checkCoherence()` sorti de la branche `else` de `renderApp` (`ui.js:383-385`) ; preuve `tests/test_v26_ui.js:966` (rubrique G2 : même jeu d'anomalies dans les deux modes) |
+| A13 | Tuiles jamais adaptées au thème sombre : la couche est créée **une seule fois** (`ui.js:144`) et rien ne la remplace à la bascule. L'appel fantôme à `updateMapTileLayer` a été **supprimé** de `ui.js` et du `<script>` inline de `pvi.html` (2026-12-10) : il ne reste pas de fonction à écrire par-dessus, mais un vrai manque | carte éblouissante de nuit, bascule de thème sans effet sur la carte | 🟡 P3 (inchangé — le symptôme demeure, l'illusion de correctif a disparu) | `ui.js:76` (commentaire de purge), `ui.js:144` (`L.tileLayer`) ; `toggleTheme` / `updateThemeUI` désormais définis **une seule fois**, en `ui.js` |
+| A14 | Re-render intégral à chaque action : `renderApp()` rejoue toute l'application, y compris l'onglet non affiché | perte de focus dans un champ en cours de saisie, flicker, passage à l'échelle limité | 🟡 P3 | `ui.js:361-381` ; **18 appels** depuis `modals.js` (`144`, `166`, `279`, `291`, `334`, `369`, `429`, `444`, `525`, `540`, `606`, `707`, `792`, `1420`, `1432`, `1454`, et les deux de l'import — validation `1762`, restauration `1765`) |
+| A15 | Doublon `searchSpotAddress`/`searchHotelAddress`/`searchBpAddress`/`searchEndpointAddress` : **supprimé le 2026-12-10** — les quatre copies de `map.js` (jamais exécutées, masquées par `modals.js` chargé après lui) sont parties, il ne reste qu'un exemplaire par fonction. Subsiste : Nominatim est appelé sans `limit` / `accept-language` / `email=` / throttle / cache | modifier la recherche d'adresse dans `map.js` n'a plus d'effet de masque ; résultats non localisés, 429 possibles | 🟡 P3 (doublon **clos**, paramètres restants) | un seul `function search*Address` par nom, vérifié par `tests/test_v26_ui.js:823` (rubrique « Purge », point 3) ; `modals.js` §« recherche d'adresse » |
+| A16 | ✅ **clos en v3** — `checkCoherence` était suspendu en mode consultation | le badge d'alerte restait affiché mais périmé dès que l'on passait en consultation après une édition (contradiction avec EF-Q-02 / EF-Q-08) | ✅ clos | `checkCoherence()` sorti de la branche `else` de `renderApp` (`ui.js:379`, commentaire de justification `377-378`) ; preuve `tests/test_v26_ui.js:966` (rubrique G2 : même jeu d'anomalies dans les deux modes) |
 | A17 | `imageBase64` remis à `null` si la prévisualisation est masquée à l'enregistrement | perte de photo | 🟡 P3 | `modals.js:103-108`, écriture `120` |
 | A18 | Somme des km d'une zone sur `]checkin, checkout[` : journée d'arrivée **et** journée de transit exclues | la somme des distances sectorielles est inférieure à la distance totale du voyage, sans explication à l'écran | 🟡 P3 | `state.js:1666-1675` (boucle `1671`), §7.8 |
-| A19 | Roadbook : seul `dayRoute.transits[0]` est publié, et les items de tournée non-`spot` sont filtrés de la liste | jour à deux jambes amputé ; bons plans d'étape absents du carnet alors qu'ils pèsent dans les index | 🟡 P3 | `ui.js:1964`, `1993` (+ §7.4, §15) |
+| A19 | Roadbook : seul `dayRoute.transits[0]` est publié, et les items de tournée non-`spot` sont filtrés de la liste | jour à deux jambes amputé ; bons plans d'étape absents du carnet alors qu'ils pèsent dans les index | 🟡 P3 | `ui.js:2005-2006` (`transits[0]` du roadbook), `ui.js:1367-1368` (même lecture dans le planning) (+ §7.4, §15) |
 | A20 | Accessibilité absente : 0 `aria-*` / `role` / `alt` / `tabindex`, pas d'Échap, pas de piège à focus, `label` sans `for` | navigation clavier et lecteurs d'écran inutilisables | 🟡 P3 | comptage global ; `modals.js:10-22` |
 | A21 | 🟡 **partiellement clos en vague 1** — `formatMarkdownToHtml` (`modals.js:816-832`) échappe désormais le texte **avant** ses remplacements Markdown : une balise présente dans la source ne peut plus survivre à la conversion. `openHelpModal` (`modals.js:786-807`) continue d'insérer `help.html` **tel quel** quand le fichier commence par `<` (`807`) — choix assumé : `help.html` est un fichier livré au même titre que `pvi.html`, pas une donnée importée | un fichier d'aide remplacé dans le dossier n'est plus exécuté que dans la branche « HTML cru » ; la branche Markdown est saine | 🟡 P3 | `modals.js:794`, `799`, `807`, `816-832` |
 | A22 | ✅ **clos en v2.6** — l'import n'itère plus sur l'état brut : `prepareImportedState` valide la structure (`modals.js:1751-1752`), **refuse un schéma plus récent** (`1755-1758`), migre ou normalise **avant** tout usage (`1759-1763`) ; les images sont lues sur `prepared.state.spots` (`1800`) et l'échec de rendu ramène l'état précédent (`1832-1838`) | le message d'échec nomme l'étape fautive (`PVI_IMPORT_CAUSES`, `1678-1685`) au lieu d'un `TypeError` générique | ✅ clos | `modals.js:1750-1764`, `1777-1795`, `1832-1838` |
-| A23 | `ZONE_PALETTE.MIN_DELTA_E` est mort : la séparation des couleurs est fixée par un `3` en dur | réglage de la palette sans effet ; deux « vérités » de conception coexistent | 🟡 P3 | `state.js:1062` vs `state.js:1165` |
-| A24 | ✅ **clos en v3** — réparation automatique **prévue puis branchée** : `nearestLegForItem` (choix de la jambe la plus proche) et `attachRepairNearest` sont appelés par la modale de cohérence, qui affiche désormais `orphans` / `outOfRange` / `offTrack` | l'annonce d'une réparation non déclenchable est devenue réalité : chaque anomalie du moteur a son bouton (EF-Q-03, EF-Q-04) | ✅ clos | appel du scan `ui.js:1684`, mapping + actions `ui.js:1693-1746` (`attachRepairNearest` en `1701` et `1734`), renderer `ui.js:1763-1809` ; preuves `tests/test_v26_ui.js:926`, `937`, `945`, `947` + `tests/test_v26_state.js:318`, `327` ; libellé d'import `modals.js:1853` désormais exact |
-| A25 | Chemins chauds non mémoïsés : `getZoneAnchorPoint` / `getNearestZoneInfo` reconstruits à chaque appel, `getDayTour` rappelé jour par jour dans la double boucle de `coherenceAlerts`, écriture IndexedDB **full-state** ; la v3 ajoute un `scanCoherenceIssues` complet par rendu (garde de coût : `nearestLegForItem` n'est calculé que pour les lignes orphelines ou hors jambe, jamais pour toute la banque) | latence de saisie à chaque pointage carte, analyse de cohérence en O(jours² × items), trame complète sérialisée à chaque sauvegarde | 🟡 P3 | `state.js:980-1025`, `state.js:1027-1050`, `ui.js:1648`, `ui.js:1669`, `ui.js:1694`, `state.js:125-134` |
-| A26 | **Un seul trajet par jour** est réellement pris en compte : le second posé le même jour entre dans les distances mais n'est **jamais affiché ni routé** ; aucune règle d'écriture ne l'empêche (la limite par zone/jour `dayMaxSpots` a d'ailleurs disparu du schéma v2.6) | deux trajets coexistent, l'un est invisible ; l'écart est d'autant plus difficile à comprendre que le chiffre, lui, est compté | 🟡 P2 | `state.js:1545-1546`, `1606`, `ui.js:447-448`, `629-630`, `1326`, `1964` |
-| A27 | Chimères d'API et constantes fantômes : `updateMapTileLayer` est appelée **sans être définie nulle part**, et le pattern `typeof fn === 'function'` (`state.js:1542`, `ui.js:200`, `210`) masque ce genre d'erreur au lieu de la révéler ; 43 `<label>` sans `for`, 5 `required` dans tout le HTML, 0 `aria-*` | comportement attendu absent sans signal de compilation ni message à l'écran ; formulaire incohérent | 🟡 P3 | `ui.js:81-83` + `pvi.html:732-733` (aucune définition trouvée dans le dépôt) ; garde-fous `state.js:1542`, `ui.js:200`, `210` ; comptage `pvi.html` |
-| A28 | ~90 lignes **mortes** d'autocomplétion après le contrat `attach` : `filterSpotTargetOptions` + `_v24PeigneSpotSansAppel` et `filterBpTargetOptions` + `_v24PeigneBpSansAppel` ne sont appelées par aucun écran | lexicographie et revues de code polluées ; fausse impression que la recherche des conteneurs est implémentée deux fois | 🟡 P2 | `modals.js:873-876`, `877-916`, `924-927`, `928-967` |
+| A23 | ✅ **clos le 2026-12-10, par suppression** — `ZONE_PALETTE.MIN_DELTA_E` était mort (la séparation des couleurs est fixée par un `3` en dur) ; la clé a été retirée du schéma plutôt que raccordée | plus de réglage fantôme : la seule valeur qui compte est celle du code | ✅ clos | `ZONE_PALETTE` (`state.js`, section palette) ; nom interdit par `tests/test_v26_ui.js:823` |
+| A24 | ✅ **clos en v3** — réparation automatique **prévue puis branchée** : `nearestLegForItem` (choix de la jambe la plus proche) et `attachRepairNearest` sont appelés par la modale de cohérence, qui affiche désormais `orphans` / `outOfRange` / `offTrack` | l'annonce d'une réparation non déclenchable est devenue réalité : chaque anomalie du moteur a son bouton (EF-Q-03, EF-Q-04) | ✅ clos | moteur `scanCoherenceIssues` (`state.js:815`), choix de jambe `nearestLegForItem` (`state.js:792`) ; mapping + actions `ui.js:1735-1799` (`attachRepairNearest` en `1743` et `1776`), renderer `checkCoherence` `ui.js:1805-1851` ; preuves `tests/test_v26_ui.js:926`, `937`, `945`, `947` + `tests/test_v26_state.js:318`, `327` ; libellé d'import `modals.js:1782` désormais exact |
+| A25 | Chemins chauds non mémoïsés : `getZoneAnchorPoint` / `getNearestZoneInfo` reconstruits à chaque appel, `getDayTour` rappelé jour par jour dans la double boucle de `coherenceAlerts`, écriture IndexedDB **full-state** ; la v3 ajoute un `scanCoherenceIssues` complet par rendu (garde de coût : `nearestLegForItem` n'est calculé que pour les lignes orphelines ou hors jambe, jamais pour toute la banque) | latence de saisie à chaque pointage carte, analyse de cohérence en O(jours² × items), trame complète sérialisée à chaque sauvegarde | 🟡 P3 | `state.js:972-1017` (`getZoneAnchorPoint`), `state.js:1019-1042` (`getNearestZoneInfo`), `ui.js:1660`/`1736` (scan appelé à chaque rendu), `state.js:127-147` (sérialisation d'`appState` entier) |
+| A26 | **Un seul trajet par jour** est réellement pris en compte : le second posé le même jour entre dans les distances mais n'est **jamais affiché ni routé** ; aucune règle d'écriture ne l'empêche (la limite par zone/jour `dayMaxSpots` a d'ailleurs disparu du schéma v2.6) | deux trajets coexistent, l'un est invisible ; l'écart est d'autant plus difficile à comprendre que le chiffre, lui, est compté | 🟡 P2 | `state.js:1536-1537` puis `1597-1598` (`transits[0]` retenu, le reste ignoré), `ui.js:442` (même lecture en vue voyageur), `ui.js:1367-1368` et `2005-2006` (planning, roadbook) |
+| A27 | Chimères d'API : la première citée, `updateMapTileLayer` appelée **sans être définie nulle part**, a été **purgée le 2026-12-10** (symbole interdit par le harnais) ; il reste 31 garde-fous `typeof fn === 'function'` qui masquent ce genre d'erreur au lieu de la révéler, 43 `<label>` sans `for`, 5 `required` dans tout le HTML, 0 `aria-*` | comportement attendu absent sans signal ni message à l'écran ; formulaire incohérent | 🟡 P3 (réduit) | garde-fous `typeof fn === 'function'` (31 occurrences, §1) ; `tests/test_v26_ui.js:823` interdit le symbole disparu et vérifie la liste des scripts chargés ; comptage `pvi.html` |
+| A28 | ✅ **clos le 2026-12-10** — les ~90 lignes mortes d'autocomplétion d'après contrat `attach` (`filterSpotTargetOptions` + `_v24PeigneSpotSansAppel`, `filterBpTargetOptions` + `_v24PeigneBpSansAppel`, `selectSpotTarget`, `selectBpTarget`) sont **supprimées**, et avec elles les huit ids `spot/bpTarget*` qui ne correspondaient à aucun nœud | le rattachement n'a plus qu'un seul chemin d'écriture (`openAttachPicker` → `applyAttachment`) ; la revue de code ne peut plus croire la recherche de conteneurs implémentée deux fois | ✅ clos | absence vérifiée sur les cinq fichiers du build par `tests/test_v26_ui.js:823` (rubrique « Purge », points 1-2) |
 | A29 | Couleur de zone générée par `Math.random()` dans le clustering : seule rupture du contrat de palette contrastée, alors que la palette existe pour éviter l'aléa | deux zones voisines peuvent sortir du pool ; aucun contrôle de contraste sur cette couleur | 🟡 P3 | `modals.js:748` vs `state.js:1145-1239` |
-| A30 | OSRM : le trajet d'une **journée** est toujours demandé en profil `Voiture` (`ui.js:1847`) alors que les **jambes** respectent le mode (`ui.js:1817`, `1826`) ; sans `legs` renvoyés, la distance est repartie **au prorata** des Haversine et `isOsrm` reste vrai (`state.js:1794-1801`) | durées et km journaliers surévalués à vélo ; l'UI ne peut pas distinguer une mesure réelle d'un prorata | 🟡 P3 | `ui.js:1811-1853`, `state.js:1694-1697`, `state.js:1794-1801` |
+| A30 | OSRM : le trajet d'une **journée** est toujours demandé en profil `Voiture` (`ui.js:1889`) alors que les **jambes** respectent le mode (`ui.js:1868`) ; sans `legs` renvoyés, la distance est repartie **au prorata** des Haversine et `isOsrm` reste vrai (`state.js:1785-1792`) | durées et km journaliers surévalués à vélo ; l'UI ne peut pas distinguer une mesure réelle d'un prorata | 🟡 P3 | `ui.js:1853-1900` (`enrichTripWithOsrmRoutes`), `state.js:1693-1695` (modes court-circuités), `state.js:1772-1800` (`getSegmentOsrmData`, prorata en `1785-1792`) |
 | A31 | ✅ **clos** — le calendrier comptait **deux fois** la nuit d'un train de nuit inter-zones : `nightTransitDeparture` avançait déjà `currentDay` (`state.js:1458`) et `nightTransitArrival` décalait encore le checkin de la zone atteinte (`state.js:1441`, avant correctif) | une journée entière sautait à chaque transit de nuit (secteur atteint en J+8 au lieu de J+7), le jour sauté s'affichait « hors secteur » et `getTotalDays()` comptait `nightCount` jours de trop | ✅ clos | corrigé `state.js:1440-1441` (décalage réservé à `index === 0`), §7.1 règles 1-3 + 6 ; preuves : `tests/test_v26_state.js:362` (6 cas) et `.pvi` réel (Erevan J+8 → J+7, 16 → 15 journées) |
 
 ## 18. Ce que la rétro-conception révèle de l'intention
@@ -1197,20 +1239,20 @@ des irritants utilisateurs.
 
 | Valeur | Signification | Réf. |
 |---|---|---|
-| `4000` ms | timeout des requêtes OSRM | `state.js:1712` (dans `fetchOsrmRoute`, `state.js:1699-1739`) |
-| `5000` ms | auto-save IndexedDB périodique — **en plus** de l'écriture à chaque `renderApp()` | `ui.js:227-231` |
+| `4000` ms | timeout des requêtes OSRM | `state.js:1704` (dans `fetchOsrmRoute`, `state.js:1691-1731`) |
+| `5000` ms | auto-save IndexedDB périodique — **en plus** de l'écriture à chaque `renderApp()` | `ui.js:222-231` |
 | `150` / `200` / `300` ms | recalcul de taille Leaflet (`invalidateSize`) après changement d'onglet, de mode, de focus carte, et à l'amorçage | `ui.js:113`, `295` (150) ; `ui.js:267`, `289` (200) ; `ui.js:216-222` (300) |
 | `2000` ms | durée de la surbrillance (`ring-4`) lors de la localisation d'un point | `ui.js:2116-2123` |
 | `50` km | rayon de confort d'un hôtel : valeur proposée à l'ouverture **et** repli si la saisie est vide — mais le jeu de démo livre `radiusKm: 15` | `modals.js:217`, `244` ; `state.js:40` |
 | `25` km / `2` spots | défauts du clustering, portés par les **attributs HTML** des champs, relus sans contrôle de borne à l'exécution | `pvi.html:616`, `620` ; lecture `modals.js:709-710` |
-| `100` km / `1.55` / `3.0` / `12` | rayon de voisinage, poids de la matrice, contraste minimum, seuil d'alerte (`ZONE_PALETTE`) | `state.js:1056-1066` |
-| `18` (`MIN_DELTA_E`) | **constante morte** : déclarée, jamais lue — voir A23 | `state.js:1062` |
-| `3` | écart ΔE en deçà duquel une couleur est dédoublonnée : le **vrai** seuil, en dur | `state.js:1165` |
-| `72` / `49` | saturation et luminosité de la couleur « graine » de la palette | `state.js:1147` |
-| `800` px / `0.7` | borne de redimensionnement et qualité JPEG des photos | `modals.js:1576`, branches `1578-1582`, écriture `1588` |
-| `['voyage.json','data.json','state.json']` | noms d'entrée cherchés dans le `.pvi`, puis « unique `.json` à la racine » | `modals.js:1695`, `1722-1733` |
-| `48.591 / 2.217` | Ollainville : point de départ par défaut, repli de `departurePoint` à la normalisation, **et** amorce de la vue carte si la première zone n'a pas d'ancre | `state.js:33`, `622`, `912` ; `ui.js:146-152` |
-| `43.8333 / 5.7833` | Manosque : arrivée par défaut, coordonnées de l'hôtel de démo | `state.js:34`, `40`, `623` |
+| `100` km / `1.55` / `3.0` / `12` | rayon de voisinage, poids de la matrice, contraste minimum, seuil d'alerte (`ZONE_PALETTE`) | `state.js:1048-1058` |
+| `18` (`MIN_DELTA_E`) | **disparue en v2.6** : l'unique référence à cette constante jamais lue est supprimée — le vrai seuil reste codé en dur (voir A23) | `state.js:1048-1058` |
+| `3` | écart ΔE en deçà duquel une couleur est dédoublonnée : le **vrai** seuil, en dur | `state.js:1157` |
+| `72` / `49` | saturation et luminosité de la couleur « graine » de la palette | `state.js:1138` |
+| `800` px / `0.7` | borne de redimensionnement et qualité JPEG des photos | `modals.js:1484`, branches `1486-1490`, écriture `1496` |
+| `['voyage.json','data.json','state.json']` | noms d'entrée cherchés dans le `.pvi`, puis « unique `.json` à la racine » | `modals.js:1604`, `1631-1642` |
+| `48.591 / 2.217` | Ollainville : point de départ par défaut, repli de `departurePoint` à la normalisation, **et** amorce de la vue carte si la première zone n'a pas d'ancre | `state.js:33`, `613`, `903` ; `ui.js:146-152` |
+| `43.8333 / 5.7833` | Manosque : arrivée par défaut, coordonnées de l'hôtel de démo | `state.js:34`, `40`, `614` |
 | `48.8566 / 2.3522` | **disparu en v2.6** : le repli « Paris » des extrémités à l'import cède la place au repli normalisé Ollainville / Manosque | — |
 | `2025-11-22` | `pivotDate` par défaut (état initial et gabarit v1) | `state.js:30`, `911` |
 | `new Date()` (UTC) | `pivotDate` de repli quand l'état importé n'en porte pas | `state.js:618` |
@@ -1352,6 +1394,59 @@ Limites méthodologiques assumées :
     unités de `dayIndex` en `:1055-1062` (un texte hostile retombe à `0`, un négatif en chaîne reste
     négatif, un fractionnaire est tronqué). Toujours **44 cas** et **77 assertions vertes** au total,
     `node --check` OK sur les quatre fichiers chargés.
+12. **Passe « restauration puis purge » (2026-12-10)** : deux chantiers d'un même mouvement, décrits
+    en `DOC_REVERSE.md` §9.9.
+    - **Bornes rétablies** : `saveEndpoint` (`modals.js:571`) refuse désormais un nom vide, un champ de
+      coordonnée vidé (`Number('')` vaudrait `0`, soit une borne en mer) et toute valeur hors
+      ±90 / ±180 avant d'écrire ; `startMapPickEndpoint` (`map.js:110`) met le nom saisi de côté dans
+      `endpointPickName` avant que `closeModal` ne vide le formulaire, `onMapClick` (`map.js:131`) ne
+      l'applique qu'à une coordonnée finie ; `renderEndpointRow` (`ui.js:654`) n'affiche plus `NaN`.
+      Cinq cas de harnais verrouillent ces comportements (`:1002`, `:1012`, `:1026`, `:1262`, et la
+      structure `:988`) — l'absence totale de test sur ce chemin est la raison pour laquelle la
+      régression avait survécu à trois passes.
+    - **Purge** : −**305** lignes sur le build chargé (`pvi.html` 753→**717**, `state.js` 1 962→**1 913**,
+      `map.js` 481→**392**, `modals.js` 1 881→**1 775**, `ui.js` 2 240→**2 215**). Sortent : le peigne v1
+      et ses huit ids (A28 **clos**), les quatre `search*Address` de `map.js` (A15 **clos** sur la branche
+      doublon ; les paramètres Nominatim manquent toujours), l'appel à `updateMapTileLayer` et le
+      `<script>` inline de thème (A27 fermé sur sa chimère ; A13 reste ouvert sur le **fait** — la bascule
+      de thème ne touche toujours pas la couche de tuiles), `MIN_DELTA_E` (A23 **clos** par suppression),
+      `loadDemoData`, `getContainerItemIds`, `dayCidsWithItems`, `clearRouteCache`, `toggleTransitNight`,
+      `unassignSpot`, `unassignBonPlan`, et le bloc inerte « Rattachement (lecture seule) » des modales
+      spot et bon plan (bouton sans gestionnaire). `ui.planning.js` (A10) n'est **pas** supprimé : en-tête
+      « HORS SERVICE », 373→**379** lignes, et il appelle deux des fonctions purgées.
+    - **Garde-fous** : la rubrique « Purge » (`tests/test_v26_ui.js:823`) interdit le retour de 33 noms et
+      ids dans les cinq fichiers du build, vérifie que `pvi.html` ne redéfinit plus `toggleTheme`, que la
+      liste des scripts locaux reste `state.js`/`map.js`/`modals.js`/`ui.js`, et que `map.js` ne
+      redéfinisse aucune des quatre recherches d'adresse ; un test statique (`:883`) contrôle que
+      **chaque** gestionnaire `on*=` fabriqué par un gabarit JS (44 occurrences) pointe sur une fonction
+      définie — la classe de casse qu'une purge introduit le plus volontiers, et que le harnais ne voyait
+      pas jusque-là (il ne couvrait que les 46 gestionnaires de `pvi.html`, `:870`).
+    - Harnais : `test_v26_ui.js` 1 178→**1 374** lignes, 44→**52** cas. Re-exécutés le 2026-12-10 :
+      **85/85 verts** (33 + 52), `node --check` OK sur les quatre fichiers chargés. **A1 est désormais clos
+      sur tout le code chargé, dernier vecteur mort compris** ; restent A21 (`help.html`) et A28 devenu
+      sans objet sur le build (`ui.planning.js` n'est pas chargé).
+    - Les ancres des passes précédentes ne se corrigent plus par addition : voir la règle d'ancres en
+      tête du document. §1 et §16-§17 ont été re-vérifiés ; le reste suit la règle.
+13. **Re-vérification du registre après purge (2026-12-10)** : chaque ligne de §17 et du tableau de §16
+    citant un symbole, un id ou un compteur supprimé a été reprise au lieu d'être laissée fausse —
+    règle posée en tête du document, « une affirmation fausse coûte plus cher qu'une ancre absente ».
+    Huit lignes concernées : **A28** (clos, le peigne v1 n'existe plus), **A23** (clos par suppression de
+    `MIN_DELTA_E`), **A15** (clos sur le doublon : les quatre copies de `map.js` sont parties, les
+    paramètres Nominatim manquent toujours), **A27** (réduit : sa première chimère,
+    `updateMapTileLayer`, est purgée ; il reste 31 garde-fous `typeof`), **A13** (le symptôme « tuiles
+    jamais adaptées au thème » demeure, mais l'illusion d'un correctif déjà écrit a disparu — la couche
+    est créée une seule fois, `ui.js:144`), **A10** (`ui.planning.js` 373→**379** lignes, désormais
+    *inexécutable* s'il était réinclus puisqu'il appelle deux fonctions purgées ; en-tête « HORS
+    SERVICE » posé), **A5** (corrigé sur les bornes), **A1** (le dernier vecteur du build — les gabarits
+    non échappés du peigne — est supprimé, et le nombre de handlers de gabarit est passé de 47 à **44**).
+    Deux contrôles ajoutés au passage au harnais UI, qui portent ses cas de 50 à **52** : chaque
+    gestionnaire `on*=` fabriqué par un gabarit JS doit pointer sur une fonction **définie** (§900 —
+    44 occurrences couvertes, là où §870 ne lisait que `pvi.html`), et la liste des `<script src>` locaux
+    est vérifiée **dans l'ordre** avec l'absence de toute redéfinition de thème (§823, point 6). Les
+    lignes de commentaire sont exclues du scan des gabarits : `ui.js` documente des exemples de handler
+    échoué, et ce n'est pas du code. Le fichier `ui.planning.js` est **volontairement** hors du scan des
+    gabarits — non chargé, il cite des handlers supprimés.
+
 
 ## Conclusion pour un repreneur
 

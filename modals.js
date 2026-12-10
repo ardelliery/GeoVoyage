@@ -175,10 +175,6 @@ function universalAssignSpot(spotId, targetValue) {
 }
 
 
-function unassignSpot(spotId) {
-  attachDetach(ITEM_TYPE.SPOT, spotId);
-}
-
 function removeSpotImage() {
   const preview = document.getElementById('spotPhotoPreview');
   const imgThumb = document.getElementById('spotImgThumb');
@@ -553,22 +549,19 @@ function universalAssignBonPlan(bpId, targetValue) {
   applyAttachment(ITEM_TYPE.BONPLAN, bpId, cid);
 }
 
-function unassignBonPlan(bpId) {
-  attachDetach(ITEM_TYPE.BONPLAN, bpId);
-}
-
 // ==========================================
 // 5. GESTION ET ÉDITION DES TRANSITS & ENDPOINTS
 // ==========================================
 
 function openEndpointModal(type) {
   document.getElementById('endpointType').value = type;
-  const point = type === 'departure' ? appState.departurePoint : appState.arrivalPoint;
+  // Un .pvi importé peut arriver sans borne : la modale doit rester ouvrable pour la créer.
+  const point = (type === 'departure' ? appState.departurePoint : appState.arrivalPoint) || {};
 
   document.getElementById('endpointModalTitle').innerText = type === 'departure' ? 'Éditer le Point de Départ' : 'Éditer le Point d\'Arrivée';
   document.getElementById('endpointName').value = point.name || '';
-  document.getElementById('endpointLat').value = point.lat;
-  document.getElementById('endpointLng').value = point.lng;
+  document.getElementById('endpointLat').value = point.lat ?? '';
+  document.getElementById('endpointLng').value = point.lng ?? '';
   document.getElementById('endpointSearchQuery').value = '';
   document.getElementById('endpointSearchResults').classList.add('hidden');
 
@@ -579,19 +572,36 @@ function saveEndpoint(event) {
   event.preventDefault();
   const type = document.getElementById('endpointType').value;
   const name = document.getElementById('endpointName').value.trim();
-  const lat = parseFloat(document.getElementById('endpointLat').value);
-  const lng = parseFloat(document.getElementById('endpointLng').value);
+  const rawLat = String(document.getElementById('endpointLat').value).trim();
+  const rawLng = String(document.getElementById('endpointLng').value).trim();
+
+  if (!name) {
+    alert('Veuillez nommer le point de départ ou d\'arrivée.');
+    return;
+  }
+
+  // Number('') vaut 0 : un champ vidé donnerait silencieusement une borne au large
+  // de l'Afrique. Le vide est donc refusé avant le contrôle des valeurs finies.
+  const coords = (rawLat === '' || rawLng === '') ? null : finiteCoords(rawLat, rawLng);
+  if (!coords || Math.abs(coords.lat) > 90 || Math.abs(coords.lng) > 180) {
+    alert('Coordonnées invalides : latitude comprise entre -90 et 90, longitude entre -180 et 180.');
+    return;
+  }
+
+  // Même granularité que le pointage sur la carte (map.js) : 6 décimales, ~11 cm.
+  const point = {
+    name,
+    lat: Number(coords.lat.toFixed(6)),
+    lng: Number(coords.lng.toFixed(6))
+  };
 
   if (type === 'departure') {
-    appState.departurePoint = { name, lat, lng };
+    appState.departurePoint = point;
   } else {
-    appState.arrivalPoint = { name, lat, lng };
+    appState.arrivalPoint = point;
   }
 
-  if (typeof invalidateRouteCache === 'function') {
-    invalidateRouteCache();
-  }
-
+  invalidateRouteCache();
   closeModal('endpointModal');
   renderApp();
   saveToLocalStorage();
@@ -870,107 +880,9 @@ function selectSpotParent(id, name) {
   document.getElementById('spotParentDropdown').classList.add('hidden');
 }
 
-function filterSpotTargetOptions() {
-  // v2.6 : l'ancien peigne est remplacé par le sélecteur unique de rattachement.
-  openAttachPicker(null, ITEM_TYPE.SPOT, document.getElementById('spotId').value || null);
-}
-function _v24PeigneSpotSansAppel() {
-  const query = document.getElementById('spotTargetSearch').value.toLowerCase();
-  const dropdown = document.getElementById('spotTargetDropdown');
-  const validTransits = getTransits();
-  const totalDays = getTotalDays();
-  const computed = getZoneComputedDates();
-
-  let options = [];
-  options.push({ type: '', val: '', label: 'Libre / Non rattaché', sub: '' });
-
-  validTransits.forEach(t => {
-    options.push({ type: 'transit', val: t.id, label: `Transit: ${t.name}`, sub: `Mode : ${t.mode || 'Voiture'}` });
-  });
-
-  for (let d = 0; d < totalDays; d++) {
-    const dateStr = deltaToDateStr(d);
-    const z = appState.zones.find(zone => {
-      const comp = computed[zone.id];
-      return comp && d >= comp.checkinDay && d <= comp.checkoutDay;
-    });
-    const subText = z ? `Secteur : ${z.name}` : 'Sans secteur';
-    options.push({ type: 'day', val: d.toString(), label: `Jour J+${d} (${dateStr})`, sub: subText });
-  }
-
-  if (query) {
-    options = options.filter(o => o.label.toLowerCase().includes(query) || o.sub.toLowerCase().includes(query));
-  }
-
-  dropdown.innerHTML = '';
-  options.forEach(o => {
-    dropdown.innerHTML += `
-      <div class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center" onclick="selectSpotTarget('${o.type}', '${o.val}', '${o.label.replace(/'/g, "\'")}')">
-        <span class="font-semibold text-slate-800 dark:text-slate-200">${o.label}</span>
-        <span class="text-[10px] text-slate-500">${o.sub}</span>
-      </div>
-    `;
-  });
-  dropdown.classList.remove('hidden');
-}
-
-function selectSpotTarget(type, val, label) {
-  document.getElementById('spotTargetType').value = type;
-  document.getElementById('spotTargetValue').value = val;
-  document.getElementById('spotTargetSearch').value = val !== '' ? label : '';
-  document.getElementById('spotTargetDropdown').classList.add('hidden');
-}
-
-function filterBpTargetOptions() {
-  // v2.6 : l'ancien peigne est remplacé par le sélecteur unique de rattachement.
-  openAttachPicker(null, ITEM_TYPE.BONPLAN, document.getElementById('bonPlanId').value || null);
-}
-function _v24PeigneBpSansAppel() {
-  const query = document.getElementById('bpTargetSearch').value.toLowerCase();
-  const dropdown = document.getElementById('bpTargetDropdown');
-  const validTransits = getTransits();
-  const totalDays = getTotalDays();
-  const computed = getZoneComputedDates();
-
-  let options = [];
-  options.push({ type: '', val: '', label: 'Libre / Non rattaché', sub: '' });
-
-  validTransits.forEach(t => {
-    options.push({ type: 'transit', val: t.id, label: `Transit: ${t.name}`, sub: `Mode : ${t.mode || 'Voiture'}` });
-  });
-
-  for (let d = 0; d < totalDays; d++) {
-    const dateStr = deltaToDateStr(d);
-    const z = appState.zones.find(zone => {
-      const comp = computed[zone.id];
-      return comp && d >= comp.checkinDay && d <= comp.checkoutDay;
-    });
-    const subText = z ? `Secteur : ${z.name}` : 'Sans secteur';
-    options.push({ type: 'day', val: d.toString(), label: `Jour J+${d} (${dateStr})`, sub: subText });
-  }
-
-  if (query) {
-    options = options.filter(o => o.label.toLowerCase().includes(query) || o.sub.toLowerCase().includes(query));
-  }
-
-  dropdown.innerHTML = '';
-  options.forEach(o => {
-    dropdown.innerHTML += `
-      <div class="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center" onclick="selectBpTarget('${o.type}', '${o.val}', '${o.label.replace(/'/g, "\'")}')">
-        <span class="font-semibold text-slate-800 dark:text-slate-200">${o.label}</span>
-        <span class="text-[10px] text-slate-500">${o.sub}</span>
-      </div>
-    `;
-  });
-  dropdown.classList.remove('hidden');
-}
-
-function selectBpTarget(type, val, label) {
-  document.getElementById('bpTargetType').value = type;
-  document.getElementById('bpTargetValue').value = val;
-  document.getElementById('bpTargetSearch').value = val !== '' ? label : '';
-  document.getElementById('bpTargetDropdown').classList.add('hidden');
-}
+// Le « peigne » v1 de rattachement (champs cachés spotTarget* / bpTarget* et ses
+// fonctions select*_Target) est supprimé : openAttachPicker() est le seul point
+// d'entrée du rattachement, et attachDetach() / setAttachment() les seules écritures.
 
 async function searchSpotAddress() {
   console.log('[searchSpotAddress] Called with query');
@@ -1793,6 +1705,23 @@ async function importZIP(event) {
   try {
     prepared = prepareImportedState(payload.state);
   } catch (err) { return fail(err); }
+
+  // Ecrasement confirmé (constat A3) : l'import remplace tout le voyage sans rien
+  // demander. La question arrive après l'analyse du fichier, pour annoncer le vrai
+  // nom du voyage entrant, et seulement s'il y a des saisies à perdre.
+  if (tripHasData(appState)) {
+    const question = 'Le fichier « ' + dialogLabel(file.name, 40) + ' » contient « '
+      + dialogLabel(prepared.state.name) + ' ».\n\n'
+      + 'Importer écrasera le voyage affiché (« ' + dialogLabel(appState.name) + ' », '
+      + describeTripContents(appState) + ').\n'
+      + 'Au besoin, exportez-le avant de continuer.\n\n'
+      + 'Écraser le voyage affiché ?';
+    if (!confirm(question)) {
+      if (input) input.value = '';
+      showAppFeedback('<i class="fa-solid fa-ban mr-1 text-slate-400"></i>Import annulé : le voyage affiché reste en place.');
+      return;
+    }
+  }
 
   // Images : un média absent ou illisible se signale, il n'annule pas le voyage.
   let missingMedia = 0;
